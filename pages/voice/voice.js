@@ -30,6 +30,7 @@ Page({
     scrollIntoView: '',
     viewportHeight: 0,
     keyboardHeight: 0,
+    keyboardOffset: 0,
     voiceMode: false,
     speechVisible: false,
     holdingSpeech: false,
@@ -100,6 +101,8 @@ Page({
     if (!this.data.historyReady) this.loadHistory()
   },
 
+  onReady() { this.refreshChatViewport() },
+
   onHide() {
     this._speechHeld = false
     this._speechStarted = false
@@ -110,7 +113,7 @@ Page({
     this._inputFocused = false
     this._layoutVersion = (this._layoutVersion || 0) + 1
     this.detachKeyboardListener()
-    this.setData({ keyboardHeight: 0, viewportHeight: this._fullWindowHeight || 0, inputFocus: false })
+    this.setData({ keyboardHeight: 0, keyboardOffset: 0, viewportHeight: this._fullWindowHeight || 0, inputFocus: false })
     this.abortStream()
   },
 
@@ -190,13 +193,15 @@ Page({
     if (!this._fullWindowHeight || this._visible === false) return
     // 部分真机会先缩小窗口；从完整窗口扣一次键盘高度，避免二次扣减。
     const viewportHeight = Math.max(1, Math.min(this._windowHeight, this._fullWindowHeight - keyboardHeight))
+    // iOS 键盘覆盖页面时抬高底边；Android 已缩小窗口时不再重复抬升。
+    const keyboardOffset = Math.max(0, this._windowHeight - viewportHeight)
     const version = this._layoutVersion = (this._layoutVersion || 0) + 1
     if (!this.hasCurrentMessages()) {
       // 本次尚未发问时，保留完整欢迎卡片的位置；键盘只遮挡下半部分。
-      this.setData({ viewportHeight, keyboardHeight, scrollIntoView: '' })
+      this.setData({ viewportHeight, keyboardHeight, keyboardOffset, scrollIntoView: '' })
       return
     }
-    this.setData({ viewportHeight, keyboardHeight, scrollIntoView: '' }, () => {
+    this.setData({ viewportHeight, keyboardHeight, keyboardOffset, scrollIntoView: '' }, () => {
       const scroll = () => {
         if (this._visible !== false && version === this._layoutVersion) {
           this.setData({ scrollIntoView: 'msg-bottom' })

@@ -18,9 +18,10 @@
     </view>
 </template>
 
-<view class="page-no-tab voice-page {{keyboardHeight ? 'keyboard-open' : ''}}"
+<view class="page-no-tab voice-page chat-viewport {{keyboardHeight ? 'keyboard-open' : ''}}"
   bindtouchend="onHoldEnd" bindtouchcancel="onHoldCancel"
-  style="{{displayStyle}};{{viewportHeight ? 'height:' + viewportHeight + 'px;' : ''}}">
+  style="{{displayStyle}};bottom:{{keyboardOffset}}px;">
+  <view class="chat-scroll-shell">
   <scroll-view class="wx-body" scroll-y scroll-into-view="{{scrollIntoView}}" scroll-with-animation>
     <template wx:if="{{!hasHistory && !sessionReadOnly}}" is="assistantWelcome" data="{{suggestions: suggestions, locale: locale}}" />
     <view class="history-status">
@@ -69,6 +70,7 @@
       <view id="msg-bottom"></view>
     </view>
   </scroll-view>
+  </view>
 
   <view wx:if="{{sessionReadOnly}}" class="wx-locked">
     <text class="wx-locked-text">{{i18n.t((sessionNotice), locale)}}</text>

@@ -1,0 +1,69 @@
+<wxs module="i18n" src="/utils/i18n.wxs" />
+<template name="formatted-record">
+  <view class="record-layout">
+    <block wx:for="{{blocks}}" wx:key="key" wx:for-item="block">
+      <text wx:if="{{block.kind === 'heading'}}" class="record-heading" user-select>{{block.text}}</text>
+      <text wx:elif="{{block.kind === 'section'}}" class="record-section" user-select>{{block.text}}</text>
+      <view wx:elif="{{block.kind === 'fields'}}" class="record-fields">
+        <view wx:for="{{block.fields}}" wx:for-item="field" wx:key="key" class="record-field"><text class="record-field-label">{{field.label}}</text><text class="record-field-value" user-select>{{field.value || '—'}}</text></view>
+      </view>
+      <view wx:elif="{{block.kind === 'labs'}}" class="record-labs">
+        <view class="record-section">{{i18n.t('检验项目', locale)}}</view>
+        <view wx:for="{{block.rows}}" wx:for-item="row" wx:key="key" class="record-lab">
+          <view class="record-lab-heading"><text class="record-lab-name" user-select>{{row.name}}</text><text wx:if="{{row.index}}" class="record-lab-index">{{row.index}}</text></view>
+          <text wx:if="{{row.code}}" class="record-lab-code" user-select>{{row.code}}</text>
+          <view class="record-lab-result"><view><text class="record-result-label">{{i18n.t('结果', locale)}}</text><text class="record-result-value" user-select>{{row.result}}</text></view><text wx:if="{{row.unit}}" class="record-lab-unit" user-select>{{row.unit}}</text></view>
+          <view wx:if="{{row.reference}}" class="record-lab-reference"><text>{{i18n.t('参考范围', locale)}}</text><text user-select>{{row.reference}}</text></view>
+        </view>
+      </view>
+      <text wx:else class="record-paragraph" user-select>{{block.text}}</text>
+    </block>
+  </view>
+</template>
+<view class="page-no-tab hospital-page" style="{{displayStyle}}">
+  <view class="hospital-intro"><text class="hospital-title">{{i18n.t(readonly ? '医院问诊记录' : '录入医院问诊', locale)}}</text><text class="hospital-hint">{{i18n.t(readonly ? '已保存的就诊单据与文字' : '拍照或从相册选择单据，核对文字后保存', locale)}}</text></view>
+  <view wx:if="{{loading}}" class="hospital-card hospital-state">{{i18n.t('正在加载…', locale)}}</view>
+  <view wx:elif="{{readonly && !mediaId}}" class="hospital-card hospital-state"><text>{{error || i18n.t('病例加载失败，请重试', locale)}}</text><button class="hospital-secondary" bindtap="onRetry">{{i18n.t('重试', locale)}}</button></view>
+  <block wx:else>
+    <view class="hospital-card">
+      <view class="hospital-section-title">{{i18n.t('单据原图', locale)}}</view>
+      <image wx:if="{{photo}}" class="hospital-photo" src="{{photo}}" mode="aspectFit" bindtap="onPreviewPhoto" />
+      <button wx:elif="{{!readonly}}" class="hospital-upload" bindtap="onChoosePhoto" loading="{{uploading}}" disabled="{{uploading || recognizing || saving}}"><text class="hospital-plus">＋</text><text>{{i18n.t('拍照 / 选择医院单据', locale)}}</text></button>
+      <view wx:if="{{imageError}}" class="hospital-error"><text>{{imageError}}</text><button class="hospital-secondary" bindtap="onRetryImage">{{i18n.t('重新加载图片', locale)}}</button></view>
+      <view wx:if="{{!readonly && mediaId}}" class="hospital-actions">
+        <button class="hospital-secondary" bindtap="onChoosePhoto" disabled="{{uploading || recognizing || saving}}">{{i18n.t('更换图片', locale)}}</button>
+        <button class="hospital-secondary" bindtap="onRecognize" loading="{{recognizing}}" disabled="{{uploading || recognizing || saving}}">{{i18n.t('重新识别文字', locale)}}</button>
+      </view>
+      <text wx:if="{{recognizing}}" class="hospital-hint">{{i18n.t('正在识别单据文字，请稍候…', locale)}}</text>
+      <text wx:if="{{recognitionError}}" class="hospital-error">{{recognitionError}}</text>
+    </view>
+    <view class="hospital-card">
+      <view class="hospital-section-title">{{i18n.t(readonly ? '病例信息' : '核对病例信息', locale)}}</view>
+      <block wx:if="{{readonly}}">
+        <text class="hospital-record-title" user-select>{{form.title}}</text>
+        <view class="hospital-kv"><text>{{i18n.t('就诊日期', locale)}}</text><text>{{form.visitDate}}</text></view>
+        <view wx:if="{{form.hospital}}" class="hospital-kv"><text>{{i18n.t('就诊医院', locale)}}</text><text>{{form.hospital}}</text></view>
+        <view wx:if="{{form.doctorName}}" class="hospital-kv"><text>{{i18n.t('接诊医生', locale)}}</text><text>{{form.doctorName}}</text></view>
+        <view class="record-toolbar"><text>{{i18n.t('单据文字', locale)}}</text><button class="record-text-toggle" bindtap="onToggleOriginal">{{i18n.t(showOriginal ? '排版阅读' : '查看原文', locale)}}</button></view>
+        <text wx:if="{{showOriginal}}" class="hospital-transcript" user-select>{{form.recordText}}</text>
+        <template wx:else is="formatted-record" data="{{blocks: formattedBlocks, locale: locale}}" />
+      </block>
+      <block wx:else>
+        <text class="hospital-label">{{i18n.t('病例标题', locale)}} *</text>
+        <view class="hospital-input-wrap"><input class="hospital-input" value="{{form.title}}" data-field="title" bindinput="onInput" placeholder="{{i18n.t('例如：内分泌科复诊记录', locale)}}" maxlength="80" disabled="{{uploading || recognizing || saving}}" /></view>
+        <text class="hospital-label">{{i18n.t('就诊日期', locale)}} *</text>
+        <picker mode="date" start="1900-01-01" end="{{today}}" value="{{form.visitDate || today}}" bindchange="onDate" disabled="{{uploading || recognizing || saving}}"><view class="hospital-date {{!form.visitDate ? 'is-placeholder' : ''}}">{{form.visitDate || i18n.t('请选择单据上的就诊日期', locale)}}<text>›</text></view></picker>
+        <text class="hospital-label">{{i18n.t('就诊医院', locale)}}</text>
+        <view class="hospital-input-wrap"><input class="hospital-input" value="{{form.hospital}}" data-field="hospital" bindinput="onInput" placeholder="{{i18n.t('选填', locale)}}" maxlength="120" disabled="{{uploading || recognizing || saving}}" /></view>
+        <text class="hospital-label">{{i18n.t('接诊医生', locale)}}</text>
+        <view class="hospital-input-wrap"><input class="hospital-input" value="{{form.doctorName}}" data-field="doctorName" bindinput="onInput" placeholder="{{i18n.t('选填', locale)}}" maxlength="50" disabled="{{uploading || recognizing || saving}}" /></view>
+        <view class="record-toolbar"><text>{{i18n.t('单据文字', locale)}} *</text><button wx:if="{{form.recordText}}" class="record-text-toggle" bindtap="onToggleText" disabled="{{uploading || recognizing || saving}}">{{i18n.t(textEditing ? '排版预览' : '修改文字', locale)}}</button></view>
+        <textarea wx:if="{{textEditing || !form.recordText}}" class="hospital-textarea" value="{{form.recordText}}" data-field="recordText" bindinput="onInput" placeholder="{{i18n.t('识别后可以修改，也可以对照原图手动填写', locale)}}" maxlength="12000" auto-height cursor-spacing="24" disabled="{{uploading || recognizing || saving}}" />
+        <view wx:else class="record-preview"><template is="formatted-record" data="{{blocks: formattedBlocks, locale: locale}}" /></view>
+        <text class="hospital-hint">{{i18n.t('请对照原图核对就诊日期和全部文字，确认无误后保存', locale)}}</text>
+      </block>
+    </view>
+    <view wx:if="{{error}}" class="hospital-error hospital-bottom-error"><text>{{error}}</text><button wx:if="{{readonly}}" class="hospital-secondary" bindtap="onRetry">{{i18n.t('重试', locale)}}</button></view>
+    <button wx:if="{{!readonly}}" class="hospital-save" loading="{{saving}}" disabled="{{uploading || recognizing || saving}}" bindtap="onSave">{{i18n.t('确认并保存病例', locale)}}</button>
+  </block>
+</view>

@@ -1,5 +1,5 @@
 <wxs module="i18n" src="/utils/i18n.wxs" />
-<view class="dm-page" style="{{displayStyle}} {{viewportHeight ? 'height:' + viewportHeight + 'px;' : ''}}">
+<view class="chat-viewport dm-page" style="{{displayStyle}};bottom:{{keyboardOffset}}px;">
   <view wx:if="{{locale === 'en' && (contentTranslationLoading || contentTranslationError)}}" class="content-translation-notice" bindtap="retryContentTranslations" aria-role="button"><text>{{i18n.t(contentTranslationLoading ? '正在准备英文内容…' : '暂时无法翻译，正在显示原文，点击重试', locale)}}</text></view>
   <view class="dm-scroll-shell">
   <scroll-view class="dm-list" scroll-y enhanced="{{true}}" bounces="{{false}}" lower-threshold="{{2}}" upper-threshold="{{2}}" refresher-enabled="{{true}}" refresher-threshold="{{52}}" refresher-default-style="none" refresher-background="transparent" refresher-triggered="{{refreshing}}" bindrefresherpulling="onRefresherPulling" bindrefresherrefresh="onRefresh" bindrefresherrestore="onRefresherRestore" bindrefresherabort="onRefresherRestore" bindscroll="onMessageScroll" bindscrolltolower="onMessageLower" bindscrolltoupper="onMessageUpper" bindtouchstart="onElasticStart" bindtouchmove="onElasticMove" bindtouchend="onElasticEnd" bindtouchcancel="onElasticEnd" scroll-into-view="{{scrollTarget}}">

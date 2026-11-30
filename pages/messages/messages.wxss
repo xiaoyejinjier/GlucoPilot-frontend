@@ -1,4 +1,5 @@
-.dm-page { height:100vh; display:flex; flex-direction:column; overflow:hidden; background:var(--bg); }
+@import "../../styles/chat-viewport.wxss";
+.dm-page { display:flex; flex-direction:column; overflow:hidden; padding-bottom:0; background:var(--bg); }
 .dm-scroll-shell { position:relative; height:0; flex:1; min-height:0; width:100%; overflow:hidden; }
 .dm-list { height:100%; width:100%; }
 .dm-content { min-height:100%; }
