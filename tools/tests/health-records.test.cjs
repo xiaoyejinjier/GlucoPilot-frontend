@@ -25,6 +25,7 @@ function harness(name, api = {}) {
     '../../services/health-records': service,
     '../../services/api': { fetchMe: async () => ({ name: state.token }) },
     '../../utils/storage': { getUserInfo: () => ({}), saveUserInfo() {}, getTodayKey: () => '2026-11-27' },
+    '../../utils/birth-date': require('../../utils/birth-date'),
     '../../utils/community': socialModule.exports,
     '../../utils/request': request,
     '../../utils/display': { applyDisplayToCurrentPage() {} },

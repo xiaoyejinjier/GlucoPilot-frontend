@@ -41,6 +41,7 @@
     "pages/food-confirm/food-confirm",
     "pages/food-analysis/food-analysis",
     "pages/health-archive/health-archive",
+    "pages/health-edit/health-edit",
     "pages/hospital-record/hospital-record",
     "pages/nutrition/nutrition",
     "pages/nutrition-list/nutrition-list",

@@ -1,0 +1,60 @@
+<wxs module="i18n" src="/utils/i18n.wxs" />
+<view class="birth-field">
+  <view class="birth-row">
+    <input
+      class="birth-input"
+      type="text"
+      value="{{text}}"
+      maxlength="10"
+      placeholder="{{i18n.t('请选择', locale)}}"
+      placeholder-class="birth-placeholder"
+      disabled="{{disabled}}"
+      bindinput="onInput"
+      bindblur="onBlur"
+      bindconfirm="onBlur"
+    />
+    <view class="birth-picker ui-interactive" catchtap="onOpenCalendar" aria-role="button">
+      <view class="calendar-icon"></view>
+    </view>
+  </view>
+  <text wx:if="{{error}}" class="birth-error">{{i18n.t(error, locale)}}</text>
+  <text wx:elif="{{hintToday}}" class="birth-warn">{{i18n.t('出生日期为今天，请确认是否正确', locale)}}</text>
+</view>
+
+<view wx:if="{{showPanel}}" class="cal-mask" catchtap="onCloseCalendar">
+  <view class="cal-panel" catchtap="noop">
+    <view class="cal-nav">
+      <view class="cal-nav-side">
+        <view class="cal-arrow ui-interactive" data-step="-12" catchtap="onStep" aria-role="button">«</view>
+        <view class="cal-arrow ui-interactive" data-step="-1" catchtap="onStep" aria-role="button">‹</view>
+      </view>
+      <text class="cal-title">{{i18n.t(monthName, locale)}} {{viewYear}}</text>
+      <view class="cal-nav-side">
+        <view class="cal-arrow ui-interactive" data-step="1" catchtap="onStep" aria-role="button">›</view>
+        <view class="cal-arrow ui-interactive" data-step="12" catchtap="onStep" aria-role="button">»</view>
+      </view>
+    </view>
+    <view class="cal-week">
+      <text wx:for="{{weekdays}}" wx:key="*this" class="cal-week-cell">{{i18n.t(item, locale)}}</text>
+    </view>
+    <view wx:for="{{weeks}}" wx:for-item="week" wx:key="index" class="cal-row">
+      <view
+        wx:for="{{week}}"
+        wx:for-item="cell"
+        wx:key="key"
+        class="cal-cell"
+        data-date="{{cell.date}}"
+        catchtap="onDayTap"
+      >
+        <view wx:if="{{!cell.blank}}" class="cal-day {{cell.disabled ? 'is-disabled' : ''}} {{cell.selected ? 'is-selected' : ''}}">{{cell.day}}</view>
+      </view>
+    </view>
+    <view class="cal-warn-slot">
+      <text wx:if="{{draftIsToday}}" class="cal-warn">{{i18n.t('出生日期为今天，请确认是否正确', locale)}}</text>
+    </view>
+    <view class="cal-actions">
+      <view class="cal-btn ui-interactive" catchtap="onCloseCalendar" aria-role="button">{{i18n.t('取消', locale)}}</view>
+      <view class="cal-btn cal-btn-primary ui-interactive" catchtap="onConfirm" aria-role="button">{{i18n.t('确定', locale)}}</view>
+    </view>
+  </view>
+</view>

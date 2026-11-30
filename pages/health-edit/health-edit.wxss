@@ -1,0 +1,205 @@
+.form-item {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  padding: 22rpx 0;
+  border-bottom: 1rpx solid #eef2f1;
+  min-width: 0;
+}
+
+.label {
+  width: 180rpx;
+  font-size: var(--fs-body);
+  font-weight: 700;
+  color: var(--ink);
+  flex-shrink: 0;
+}
+
+.input {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--fs-body);
+  text-align: right;
+  color: #333;
+}
+
+.picker-value {
+  text-align: right;
+  color: #333;
+}
+
+.readonly-value {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--fs-body);
+  text-align: right;
+  color: var(--muted);
+}
+
+.birth-form-item {
+  align-items: flex-start;
+}
+
+.birth-form-item .label {
+  line-height: 1.6;
+  padding-top: 6rpx;
+}
+
+.date-picker-value {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12rpx;
+  color: #333;
+}
+
+.calendar-icon {
+  position: relative;
+  width: 30rpx;
+  height: 30rpx;
+  border: 2rpx solid var(--brand);
+  border-radius: 5rpx;
+  box-sizing: border-box;
+}
+
+.calendar-icon::before {
+  content: '';
+  position: absolute;
+  top: 6rpx;
+  left: 0;
+  right: 0;
+  border-top: 2rpx solid var(--brand);
+}
+
+.calendar-icon::after {
+  content: '';
+  position: absolute;
+  top: 12rpx;
+  left: 6rpx;
+  width: 5rpx;
+  height: 5rpx;
+  background: var(--brand);
+  box-shadow: 9rpx 0 var(--brand), 0 9rpx var(--brand), 9rpx 9rpx var(--brand);
+}
+
+.field-clear {
+  flex: none;
+  margin-left: 16rpx;
+  font-size: var(--fs-tiny);
+  color: var(--muted);
+}
+
+.medication-field,
+.exercise-field {
+  padding: 22rpx 0;
+  border-bottom: 1rpx solid #eef2f1;
+}
+
+.medication-field .label,
+.exercise-field .label {
+  display: block;
+  width: auto;
+}
+
+.medication-hint {
+  display: block;
+  margin-top: 6rpx;
+  font-size: var(--fs-tiny);
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.medication-group {
+  margin-top: 16rpx;
+}
+
+.medication-group-title {
+  display: block;
+  font-size: var(--fs-small);
+  color: var(--muted);
+  font-weight: 600;
+  margin-bottom: 10rpx;
+}
+
+.medication-options {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 14rpx;
+}
+
+.medication-other-row {
+  margin-top: 14rpx;
+}
+
+.medication-option {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8rpx;
+  padding: 12rpx 20rpx;
+  border-radius: 999rpx;
+  border: 1rpx solid var(--line);
+  background: #fff;
+}
+
+.medication-option.selected {
+  border-color: var(--brand);
+  background: rgba(9, 105, 218, 0.08);
+}
+
+.medication-check {
+  font-size: var(--fs-tiny);
+  color: transparent;
+  line-height: 1;
+}
+
+.medication-check.checked {
+  color: var(--brand);
+}
+
+.medication-name {
+  font-size: var(--fs-small);
+  color: var(--ink);
+}
+
+.medication-option.selected .medication-name {
+  color: var(--brand);
+  font-weight: 600;
+}
+
+.other-medication {
+  width: 100%;
+  min-height: 72rpx;
+  margin-top: 14rpx;
+  padding: 16rpx 20rpx;
+  box-sizing: border-box;
+  border-radius: 16rpx;
+  background: #f7faf9;
+  font-size: var(--fs-small);
+  line-height: 1.6;
+  color: var(--ink);
+}
+
+.exercise-input {
+  width: 100%;
+  min-height: 120rpx;
+  margin-top: 14rpx;
+  padding: 16rpx 20rpx;
+  box-sizing: border-box;
+  border-radius: 16rpx;
+  background: #f7faf9;
+  font-size: var(--fs-body);
+  line-height: 1.6;
+  color: var(--ink);
+}
+
+.exercise-placeholder {
+  color: var(--muted);
+}
+
+.save-card {
+  margin-top: 32rpx;
+  margin-bottom: 60rpx;
+}

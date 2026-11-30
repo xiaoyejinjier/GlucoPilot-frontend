@@ -1,12 +1,16 @@
 const { fetchMe } = require('../../services/api')
 const records = require('../../services/health-records')
 const { getUserInfo, saveUserInfo } = require('../../utils/storage')
+const { computeAge, todayISO } = require('../../utils/birth-date')
 const social = require('../../utils/community')
 const { applyDisplayToCurrentPage } = require('../../utils/display')
 
+// 健康档案看板：只读展示；编辑入口独立到 pages/health-edit。
+// 年龄一律按出生年月实时计算，仅无生日时回退服务端返回的旧 age（老账号兼容）。
 Page({
   data: {
-    userInfo: {}, displayStyle: '', source: 'ALL', records: [],
+    userInfo: {}, birthText: '', ageText: '',
+    displayStyle: '', source: 'ALL', records: [],
     loading: false, error: '', pageNum: 0, hasMore: false,
     sources: [{ code: 'ALL', label: '全部病例' }, { code: 'MINI', label: '小程序问诊' }, { code: 'HOSPITAL', label: '医院问诊' }]
   },
@@ -20,18 +24,35 @@ Page({
   },
   onHide() { social.end(this); this._run = (this._run || 0) + 1 },
   onUnload() { this.onHide() },
-  onEditProfile() { if (social.active(this)) wx.navigateTo({ url: '/pages/profile-edit/profile-edit' }) },
+
+  onEditHealth() {
+    if (this._opening) return
+    this._opening = true
+    wx.navigateTo({ url: '/pages/health-edit/health-edit', complete: () => { this._opening = false } })
+  },
+
   async loadUserInfo() {
     const version = this._communityVersion
     const cached = getUserInfo()
-    if (cached) this.setData({ userInfo: cached })
+    if (cached) this.setData(this.viewOf(cached))
     try {
       const userInfo = await fetchMe()
       if (!social.active(this, version)) return
       saveUserInfo(userInfo)
-      this.setData({ userInfo })
+      this.setData(this.viewOf(userInfo))
     } catch (error) { if (social.active(this, version)) social.failure(this, error, version) }
   },
+
+  viewOf(userInfo) {
+    const age = computeAge(userInfo.birthDate, userInfo.birthPrecision, todayISO())
+    const fallback = userInfo.age === '' || userInfo.age == null ? '' : String(userInfo.age)
+    return {
+      userInfo,
+      birthText: userInfo.birthDateText || '',
+      ageText: age == null ? fallback : String(age)
+    }
+  },
+
   async load(reset = true) {
     if (!social.active(this) || (!reset && (this.data.loading || !this.data.hasMore))) return
     const version = this._communityVersion, run = this._run = (this._run || 0) + 1
