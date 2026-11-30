@@ -2323,3 +2323,45 @@ SN：	SN:\s
 医生认证未通过，可前往医生工作台查看	Doctor verification not approved. Open the doctor workspace.
 医生资格已停用，可前往医生工作台查看	Doctor access disabled. Open the doctor workspace.
 求助范围	Request scope
+病例列表	Medical records
+全部病例	All records
+小程序问诊	App consultations
+医院问诊	Hospital visits
+录入医院问诊	Add hospital record
+按就诊日期从近到远排列	Newest visits first
+暂无病例记录	No medical records yet
+已接诊的问诊会出现在这里，也可以拍照录入医院单据。	Consultations accepted by a doctor appear here. You can also add hospital documents.
+医院问诊记录	Hospital record
+已保存的就诊单据与文字	Saved document and transcript
+拍照或从相册选择单据，核对文字后保存	Take a photo or choose a document, check the text and save
+单据原图	Original document
+拍照 / 选择医院单据	Photograph / choose document
+重新加载图片	Reload image
+更换图片	Change image
+重新识别文字	Recognize text again
+正在识别单据文字，请稍候…	Reading the document, please wait…
+病例信息	Record information
+核对病例信息	Check record information
+就诊日期	Visit date
+就诊医院	Hospital
+病例标题	Record title
+例如：内分泌科复诊记录	e.g. Endocrinology follow-up
+请选择单据上的就诊日期	Choose the visit date on the document
+单据文字	Document text
+识别后可以修改，也可以对照原图手动填写	Edit the recognized text or transcribe it from the original image
+请对照原图核对就诊日期和全部文字，确认无误后保存	Check the visit date and all text against the original before saving
+确认并保存病例	Confirm and save record
+病例已保存	Medical record saved
+请先上传医院单据图片	Upload a hospital document first
+请填写病例标题	Enter a record title
+请选择有效的就诊日期	Choose a valid visit date
+请核对并填写单据文字	Check and enter the document text
+病例尚未保存，确定离开吗？	This record has not been saved. Leave this page?
+病例加载失败，请重试	Unable to load medical records. Please try again.
+检验项目	Lab tests
+结果	Result
+参考范围	Reference range
+排版阅读	Formatted view
+查看原文	View original text
+排版预览	Preview layout
+修改文字	Edit text

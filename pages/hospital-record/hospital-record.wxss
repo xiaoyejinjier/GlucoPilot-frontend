@@ -1,0 +1,51 @@
+.hospital-page { padding: 24rpx 20rpx calc(36rpx + env(safe-area-inset-bottom)); }
+.hospital-intro { margin: 4rpx 4rpx 28rpx; }
+.hospital-title { display: block; color: #29436f; font-size: var(--fs-title); font-weight: 600; }
+.hospital-hint { display: block; margin-top: 14rpx; font-size: var(--fs-small); line-height: 1.7; color: #8291aa; }
+.hospital-card { padding: 28rpx; margin-bottom: 24rpx; border: 1rpx solid #e4ebf6; background: #fff; border-radius: 26rpx; }
+.hospital-section-title { color: #304a74; font-size: var(--fs-body); font-weight: 600; margin-bottom: 24rpx; }
+.hospital-upload { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16rpx; width: 100%; min-height: 240rpx; border: 2rpx dashed #ccdaef; border-radius: 20rpx; background: #f5f8ff; color: #5477ae; font-size: var(--fs-small); line-height: 1.5; padding: 28rpx; box-sizing: border-box; }
+.hospital-plus { font-size: 60rpx; font-weight: 300; }
+.hospital-photo { display: block; width: 100%; height: 360rpx; background: #f3f6fa; border-radius: 16rpx; }
+.hospital-actions { display: flex; gap: 16rpx; margin-top: 16rpx; flex-wrap: wrap; }
+.hospital-secondary { width: auto; min-width: 0; margin: 0; padding: 14rpx 20rpx; font-size: var(--fs-small); line-height: 1.5; background: #edf3ff; color: #456ca6; border-radius: 14rpx; overflow-wrap: anywhere; }
+.hospital-actions .hospital-secondary { flex: 1; }
+.hospital-secondary::after, .hospital-upload::after, .hospital-save::after { border: 0; }
+.hospital-label { display: block; margin: 24rpx 0 12rpx; font-size: var(--fs-body); color: #405b83; }
+.hospital-input-wrap, .hospital-date { padding: 22rpx; border-radius: 16rpx; border: 1rpx solid #e2eaf5; background: #f7f9fd; }
+.hospital-input { width: 100%; min-width: 0; padding: 0; height: 48rpx; line-height: 48rpx; font-size: var(--fs-body); color: #2d456b; box-sizing: border-box; }
+.hospital-date { display: flex; align-items: center; justify-content: space-between; font-size: var(--fs-body); line-height: 1.6; color: #2d456b; }
+.is-placeholder { color: #a0aac0; }
+.hospital-textarea { display: block; width: 100%; min-height: 320rpx; padding: 22rpx; border-radius: 16rpx; border: 1rpx solid #e2eaf5; background: #f7f9fd; box-sizing: border-box; font-size: var(--fs-body); line-height: 1.8; color: #2d456b; }
+.hospital-save { margin: 24rpx 0 0; width: 100%; padding: 22rpx; line-height: 1.5; background: #355f9e; color: #fff; border-radius: 20rpx; font-size: var(--fs-body); }
+.hospital-error { display: block; margin-top: 16rpx; color: #bd623d; font-size: var(--fs-small); line-height: 1.7; overflow-wrap: anywhere; }
+.hospital-bottom-error { margin: 20rpx 4rpx; }
+.hospital-state { color: #8291aa; text-align: center; font-size: var(--fs-body); }
+.hospital-record-title { display: block; font-size: var(--fs-title); color: #29436f; line-height: 1.6; font-weight: 600; }
+.hospital-kv { display: flex; justify-content: space-between; align-items: flex-start; gap: 24rpx; margin-top: 20rpx; font-size: var(--fs-small); line-height: 1.7; color: #687d9d; }
+.hospital-kv text:last-child { min-width: 0; text-align: right; overflow-wrap: anywhere; }
+.hospital-transcript { display: block; margin-top: 28rpx; padding-top: 24rpx; border-top: 1rpx solid #edf1f7; font-size: var(--fs-body); line-height: 1.9; color: #31466b; white-space: pre-wrap; overflow-wrap: anywhere; }
+.record-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 16rpx; margin: 28rpx 0 18rpx; color: #405b83; font-size: var(--fs-body); flex-wrap: wrap; }
+.record-text-toggle { width: auto; min-width: 0; margin: 0; padding: 10rpx 18rpx; color: #456ca6; background: #edf3ff; border-radius: 12rpx; line-height: 1.5; font-size: var(--fs-small); overflow-wrap: anywhere; }
+.record-text-toggle::after { border: 0; }
+.record-layout { min-width: 0; }
+.record-preview { padding: 22rpx; background: #f7f9fd; border: 1rpx solid #e2eaf5; border-radius: 18rpx; }
+.record-heading { display: block; margin: 10rpx 0 24rpx; color: #29436f; font-size: var(--fs-body); font-weight: 600; line-height: 1.7; overflow-wrap: anywhere; }
+.record-section { display: block; margin: 28rpx 0 16rpx; padding-left: 16rpx; border-left: 6rpx solid #87a8dc; font-size: var(--fs-body); font-weight: 600; color: #36547f; line-height: 1.5; }
+.record-paragraph { display: block; margin: 14rpx 0; font-size: var(--fs-body); color: #405677; line-height: 1.9; white-space: pre-wrap; overflow-wrap: anywhere; }
+.record-fields { padding: 4rpx 0; }
+.record-field { display: flex; align-items: flex-start; justify-content: space-between; gap: 24rpx; padding: 14rpx 0; border-bottom: 1rpx solid #edf1f7; font-size: var(--fs-small); line-height: 1.7; }
+.record-field-label { flex-shrink: 0; max-width: 42%; color: #8391a7; overflow-wrap: anywhere; }
+.record-field-value { min-width: 0; color: #405677; text-align: right; white-space: pre-wrap; overflow-wrap: anywhere; }
+.record-lab { margin-top: 18rpx; padding: 22rpx; background: #fff; border: 1rpx solid #e4ebf5; border-radius: 18rpx; }
+.record-lab-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16rpx; }
+.record-lab-name { min-width: 0; color: #304a74; font-size: var(--fs-body); font-weight: 600; line-height: 1.6; overflow-wrap: anywhere; }
+.record-lab-index { flex-shrink: 0; min-width: 36rpx; border-radius: 10rpx; padding: 2rpx 8rpx; background: #eef3fb; color: #90a2bd; text-align: center; font-size: var(--fs-small); line-height: 1.6; }
+.record-lab-code { display: block; margin-top: 6rpx; font-size: var(--fs-small); color: #8c9bb1; }
+.record-lab-result { display: flex; align-items: flex-end; justify-content: space-between; gap: 20rpx; margin-top: 18rpx; flex-wrap: wrap; }
+.record-result-label { display: block; font-size: var(--fs-small); color: #8998ae; margin-bottom: 6rpx; }
+.record-result-value { color: #355f9e; font-size: var(--fs-title); line-height: 1.3; font-weight: 600; overflow-wrap: anywhere; }
+.record-lab-unit { min-width: 0; font-size: var(--fs-small); color: #7184a2; line-height: 1.6; overflow-wrap: anywhere; }
+.record-lab-reference { display: flex; align-items: flex-start; justify-content: space-between; gap: 20rpx; border-top: 1rpx solid #edf1f7; margin-top: 18rpx; padding-top: 14rpx; color: #8191a8; font-size: var(--fs-small); line-height: 1.6; }
+.record-lab-reference text:last-child { min-width: 0; text-align: right; overflow-wrap: anywhere; }
+.record-lab-reference text:first-child { min-width: 0; overflow-wrap: anywhere; }

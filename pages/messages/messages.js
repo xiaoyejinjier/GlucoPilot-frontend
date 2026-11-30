@@ -8,7 +8,7 @@ const EMOJIS = ['😀','😊','🥰','😄','😂','😉','🤗','🤔','😮','
 Page({
   data: { displayStyle: '', peer: null, me:null, refreshing:false, pulling:false, bottomPull:0, edgeReturning:false, messages: [], input: '', loading: false, sending: false,
     error: '', ready: false, sendPermission:null, permissionError:'', followingPeer:false, hasMore: false, beforeId: null, scrollTarget: '',
-    voiceMode:false, speechVisible:false, holdingSpeech:false, emojiVisible:false, emojis:EMOJIS, inputFocus:false, viewportHeight:0, keyboardHeight:0 },
+    voiceMode:false, speechVisible:false, holdingSpeech:false, emojiVisible:false, emojis:EMOJIS, inputFocus:false, viewportHeight:0, keyboardHeight:0, keyboardOffset:0 },
   onLoad(options) { this._peer = /^[1-9]\d{0,18}$/.test(String(options.peer || '')) ? String(options.peer) : '' },
   onShow() {
     if (!getApp().checkLogin()) return
@@ -47,12 +47,13 @@ Page({
     if (this._unsubscribeMessages) this._unsubscribeMessages()
     this._unsubscribeMessages = null
   },
+  onReady() { this.attachKeyboard() },
   onHide() {
     this.onCloseSpeechInput(); social.end(this); this.stopPolling(); this.clearRefreshFeedback(); this._edgeTouch=null
     this._inputFocused = false; this._keyboardLayoutVersion = (this._keyboardLayoutVersion || 0) + 1
     this.setData({pulling:false,bottomPull:0,edgeReturning:false})
     if (this._keyboardHandler && wx.offKeyboardHeightChange) wx.offKeyboardHeightChange(this._keyboardHandler)
-    this._keyboardHandler = null; this.setData({ keyboardHeight:0,inputFocus:false,viewportHeight:this._fullHeight || 0 })
+    this._keyboardHandler = null; this.setData({ keyboardHeight:0,keyboardOffset:0,inputFocus:false,viewportHeight:this._fullHeight || 0 })
   }, onUnload() { this.onHide() },
   attachKeyboard() {
     try {
@@ -80,11 +81,12 @@ Page({
     if (!social.active(this) || !this._fullHeight || !Number.isFinite(height) || height < 0) return
     // Android may resize the window before notifying the keyboard height: subtract it only once.
     const viewportHeight = Math.max(1, Math.min(this._windowHeight, this._fullHeight - height))
-    if (height === this.data.keyboardHeight && viewportHeight === this.data.viewportHeight) return
+    const keyboardOffset = Math.max(0, this._windowHeight - viewportHeight)
+    if (height === this.data.keyboardHeight && viewportHeight === this.data.viewportHeight && keyboardOffset === this.data.keyboardOffset) return
     const version = this._communityVersion, layoutVersion = this._keyboardLayoutVersion = (this._keyboardLayoutVersion || 0) + 1
     const last = this.data.messages[this.data.messages.length - 1]
     const scrollToLast = !!(height && this._inputFocused && last)
-    this.setData({ keyboardHeight:height, viewportHeight, ...(scrollToLast ? {scrollTarget:''} : {}) }, () => {
+    this.setData({ keyboardHeight:height, keyboardOffset, viewportHeight, ...(scrollToLast ? {scrollTarget:''} : {}) }, () => {
       this.measureList()
       if (!scrollToLast) return
       const scroll = () => {

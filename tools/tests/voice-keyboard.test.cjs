@@ -5,9 +5,9 @@ const path = require('node:path')
 const vm = require('node:vm')
 const root = path.resolve(__dirname, '../..')
 
-function createPage() {
+function createPage(options = {}) {
   let definition
-  const state = { windowHeight: 720, nextTicks: [], listeners: new Set(), removed: [], sends: [] }
+  const state = { windowHeight: 720, ...options, nextTicks: [], listeners: new Set(), removed: [], sends: [] }
   const wx = {
     getWindowInfo: () => ({ windowHeight: state.windowHeight }),
     onKeyboardHeightChange: (handler) => state.listeners.add(handler),
@@ -50,6 +50,7 @@ test('键盘覆盖窗口时同步缩小整个聊天页面，重复聚焦仍滚�
   page.onInputFocus({ detail: { height: 300 } })
   assert.equal(page.data.viewportHeight, 420)
   assert.equal(page.data.keyboardHeight, 300)
+  assert.equal(page.data.keyboardOffset, 300)
   assert.equal(page.data.messages, messages)
   assert.equal(page.data.scrollIntoView, '')
   render()
@@ -124,11 +125,13 @@ test('系统先缩小窗口再通知键盘高度时只扣减一次，收起后�
   assert.equal(page.data.viewportHeight, 420)
   page.onKeyboardHeightChange({ height: 300 })
   assert.equal(page.data.viewportHeight, 420)
+  assert.equal(page.data.keyboardOffset, 0)
   page.onInputBlur()
   page.onKeyboardHeightChange({ height: 0 })
   resize(720)
   assert.equal(page.data.viewportHeight, 720)
   assert.equal(page.data.keyboardHeight, 0)
+  assert.equal(page.data.keyboardOffset, 0)
 })
 
 test('先通知键盘高度再缩小窗口以及切换输入法高度不会重复扣减', () => {
@@ -190,4 +193,37 @@ test('窗口正常缩放会更新聊天高度，模板关闭自动顶起并绑�
   assert.match(template, /bindkeyboardheightchange="onKeyboardHeightChange"/)
   const config = JSON.parse(fs.readFileSync(path.join(root, 'pages/voice/voice.json'), 'utf8'))
   assert.equal(config.disableScroll, true)
+})
+
+test('iPhone和Android不同窗口高度均抬升覆盖键盘，已缩窗不重复抬升', () => {
+  for (const height of [480, 548, 667, 724, 763, 852, 1024]) {
+    const { page, resize } = createPage({ windowHeight: height })
+    page.onInput({ detail: { value: '适配时保留的草稿' } })
+    page.onInputFocus({ detail: { height: 260 } })
+    assert.equal(page.data.viewportHeight, height - 260)
+    assert.equal(page.data.keyboardOffset, 260)
+    resize(height - 260)
+    assert.equal(page.data.viewportHeight, height - 260)
+    assert.equal(page.data.keyboardOffset, 0)
+    page.onInputBlur()
+    page.onKeyboardHeightChange({ height: 0 })
+    resize(height)
+    assert.equal(page.data.viewportHeight, height)
+    assert.equal(page.data.keyboardOffset, 0)
+    assert.equal(page.data.inputValue, '适配时保留的草稿')
+    page.onUnload()
+  }
+})
+
+test('首次渲染后重新获取窗口，底部布局由可见区域约束而非vh或早期窗口高度', () => {
+  const { page, state } = createPage()
+  state.windowHeight = 630
+  page.onReady()
+  assert.equal(page.data.viewportHeight, 630)
+  const template = fs.readFileSync(path.join(root, 'pages/voice/voice.wxml'), 'utf8')
+  assert.match(template, /voice-page chat-viewport/)
+  assert.match(template, /bottom:\{\{keyboardOffset\}\}px/)
+  assert.match(template, /class="chat-scroll-shell"/)
+  assert.doesNotMatch(template, /'height:' \+ viewportHeight/)
+  page.onUnload()
 })

@@ -12,17 +12,25 @@
     </view>
   </view>
 
-  <view class="card">
-    <view class="section-title">{{i18n.t("近期控糖小结", locale)}}</view>
-    <text class="summary-text">{{i18n.t((weekSummary), locale)}}</text>
-  </view>
-
-  <view class="card">
-    <view class="section-title">{{i18n.t("血糖历史", locale)}}</view>
-    <view class="kv-list">
-      <view class="kv-item"><text class="kv-item-label">{{i18n.t("今日", locale)}}</text><text class="kv-item-value">{{i18n.t((todayRecords), locale)}}</text></view>
-      <view class="kv-item"><text class="kv-item-label">{{i18n.t("昨日", locale)}}</text><text class="kv-item-value">{{i18n.t((yesterdayRecords), locale)}}</text></view>
-      <view class="kv-item"><text class="kv-item-label">{{i18n.t("本月达标", locale)}}</text><text class="kv-item-value">{{i18n.t((weekCompliance), locale)}}</text></view>
+  <view class="card case-section">
+    <view class="case-heading">
+      <view class="section-title">{{i18n.t("病例列表", locale)}}</view>
+      <button class="case-add" bindtap="onAddHospital">＋ {{i18n.t("录入医院问诊", locale)}}</button>
     </view>
+    <text class="case-hint">{{i18n.t("按就诊日期从近到远排列", locale)}}</text>
+    <view class="case-sources">
+      <button wx:for="{{sources}}" wx:key="code" class="case-source {{source === item.code ? 'is-selected' : ''}}" data-code="{{item.code}}" bindtap="onSource">{{i18n.t(item.label, locale)}}</button>
+    </view>
+    <view wx:for="{{records}}" wx:key="key" class="case-card ui-interactive" data-key="{{item.key}}" bindtap="onOpen" hover-class="ui-pressed">
+      <view class="case-card-top"><text class="case-badge {{item.source === 'HOSPITAL' ? 'is-hospital' : ''}}">{{i18n.t(item.sourceLabel, locale)}}</text><text class="case-date">{{item.dateLabel}}</text></view>
+      <view class="case-title-row"><text class="case-title">{{item.title}}</text><text class="case-arrow">›</text></view>
+      <text wx:if="{{item.hospital || item.doctorName}}" class="case-doctor">{{item.hospital}}{{item.hospital ? (item.doctorName ? ' · ' : '') : ''}}{{item.doctorName}}</text>
+      <text class="case-preview">{{item.preview}}</text>
+      <text class="case-status">{{i18n.t(item.statusLabel, locale)}}</text>
+    </view>
+    <view wx:if="{{error}}" class="case-empty"><text>{{error}}</text><button class="case-retry" bindtap="onRetry">{{i18n.t("重试", locale)}}</button></view>
+    <view wx:elif="{{loading}}" class="case-empty">{{i18n.t("正在加载…", locale)}}</view>
+    <view wx:elif="{{!records.length}}" class="case-empty"><text>{{i18n.t("暂无病例记录", locale)}}</text><text class="case-empty-note">{{i18n.t("已接诊的问诊会出现在这里，也可以拍照录入医院单据。", locale)}}</text></view>
+    <button wx:elif="{{hasMore}}" class="case-more" bindtap="onReachBottom">{{i18n.t("加载更多", locale)}}</button>
   </view>
 </view>
