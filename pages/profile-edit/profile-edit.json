@@ -1,6 +1,7 @@
 {
   "navigationBarTitleText": "编辑资料",
   "usingComponents": {
-    "avatar-image": "/components/avatar-image/avatar-image"
+    "avatar-image": "/components/avatar-image/avatar-image",
+    "birth-date-field": "/components/birth-date-field/birth-date-field"
   }
 }

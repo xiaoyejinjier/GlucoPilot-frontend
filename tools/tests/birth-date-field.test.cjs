@@ -1,0 +1,96 @@
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm')
+const root=path.resolve(__dirname,'../..')
+function mount(value,precision,today){
+ let def;vm.runInNewContext(fs.readFileSync(path.join(root,'components/birth-date-field/birth-date-field.js'),'utf8'),{Component:x=>def=x,require:()=>require('../../utils/birth-date')})
+ const inst={...def,data:{...JSON.parse(JSON.stringify(def.data)),value,precision,maxDate:today,disabled:false},events:[],setData(patch){Object.assign(this.data,patch)},triggerEvent(name,detail){this.events.push({name,detail})}}
+ Object.assign(inst,def.methods)
+ def.lifetimes.attached.call(inst)
+ return inst
+}
+const days=inst=>inst.data.weeks.flat().filter(cell=>!cell.blank)
+
+test('日历按真实月末生成，31号可选且按周一起始排列',()=>{
+ const inst=mount('2004-01-15',1,'2026-11-30')
+ inst.onOpenCalendar()
+ const cells=days(inst)
+ assert.equal(cells.length,31)
+ assert.equal(cells[30].date,'2004-01-31')
+ assert.equal(cells[30].disabled,false)
+ assert.equal(inst.data.weeks[0].length,7)
+ // 2004-01-01 是周四，周一为首列时应空 3 格
+ assert.equal(inst.data.weeks[0].filter(cell=>cell.blank).length,3)
+ assert.equal(inst.data.monthName,'一月')
+})
+
+test('切换月份或年份时日历固定6行，面板高度不跳动',()=>{
+ const inst=mount('2026-11-30',1,'2026-11-30')
+ inst.onOpenCalendar()
+ assert.equal(inst.data.weeks.length,6)
+ // 2026-02 恰好 4 行、2026-03 恰好 5 行，都必须补满 6 行
+ inst.onStep({currentTarget:{dataset:{step:-9}}})
+ assert.equal(inst.data.viewMonth,2)
+ assert.equal(inst.data.weeks.length,6)
+ inst.onStep({currentTarget:{dataset:{step:1}}})
+ assert.equal(inst.data.viewMonth,3)
+ assert.equal(inst.data.weeks.length,6)
+ inst.onStep({currentTarget:{dataset:{step:-12}}})
+ assert.equal(inst.data.viewYear,2025)
+ assert.equal(inst.data.weeks.length,6)
+})
+
+test('未来日期禁用、当天可用，翻页上限停在当月',()=>{
+ const inst=mount('2026-11-30',1,'2026-11-30')
+ inst.onOpenCalendar()
+ const cells=days(inst)
+ assert.equal(cells.find(cell=>cell.date==='2026-11-30').disabled,false)
+ assert.equal(cells.find(cell=>cell.date==='2026-11-01').disabled,false)
+ inst.onStep({currentTarget:{dataset:{step:1}}})
+ assert.equal(inst.data.viewMonth,11)
+ assert.equal(inst.data.viewYear,2026)
+ inst.onStep({currentTarget:{dataset:{step:-12}}})
+ assert.equal(inst.data.viewYear,2025)
+})
+
+test('点选未来日期无效，点选当月日期更新草稿',()=>{
+ const inst=mount('2026-10-10',1,'2026-11-30')
+ inst.onOpenCalendar()
+ inst.onStep({currentTarget:{dataset:{step:1}}})
+ inst.onDayTap({currentTarget:{dataset:{date:'2026-12-05'}}})
+ assert.equal(inst.data.draft,'2026-10-10')
+ inst.onDayTap({currentTarget:{dataset:{date:'2026-11-03'}}})
+ assert.equal(inst.data.draft,'2026-11-03')
+ assert.equal(inst.data.draftIsToday,false)
+})
+
+test('选当天会给出提示并在确定后回传整日精度',()=>{
+ const inst=mount('',0,'2026-11-30')
+ inst.onOpenCalendar()
+ assert.equal(inst.data.showPanel,true)
+ inst.onDayTap({currentTarget:{dataset:{date:'2026-11-30'}}})
+ assert.equal(inst.data.draftIsToday,true)
+ inst.onConfirm()
+ assert.equal(inst.data.showPanel,false)
+ assert.equal(inst.data.hintToday,true)
+ assert.equal(inst.data.text,'2026-11-30')
+ const event=inst.events.at(-1)
+ assert.equal(event.name,'change')
+ assert.equal(event.detail.value,'2026-11-30')
+ assert.equal(event.detail.precision,1)
+})
+
+test('未选日期直接确定不触发变更，手输年月仍可保存',()=>{
+ const inst=mount('',0,'2026-11-30')
+ inst.onOpenCalendar()
+ inst.onConfirm()
+ assert.equal(inst.events.length,0)
+ assert.equal(inst.data.showPanel,false)
+ inst.onInput({detail:{value:'1990-06'}})
+ inst.onBlur()
+ assert.equal(inst.events.at(-1).name,'change')
+ assert.equal(inst.events.at(-1).detail.value,'1990-06')
+ assert.equal(inst.events.at(-1).detail.precision,0)
+ inst.onInput({detail:{value:'2999-01-01'}})
+ inst.onBlur()
+ assert.equal(inst.events.at(-1).name,'invalid')
+ assert.equal(inst.data.error,'出生日期不能晚于今天')
+})

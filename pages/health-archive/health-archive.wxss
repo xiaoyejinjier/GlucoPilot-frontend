@@ -1,11 +1,127 @@
-.section-edit {
+.archive-head {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8rpx;
+}
+
+.archive-title {
+  font-size: var(--fs-body);
+  font-weight: 700;
+  color: var(--ink);
+}
+
+/* 页面级编辑入口：与顶部提示同排，视觉上作用于整份档案 */
+.archive-intro {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 20rpx;
+  padding-bottom: 16rpx;
+}
+
+.archive-intro .page-intro-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.archive-link {
+  flex-shrink: 0;
+  padding: 8rpx 24rpx;
+  border-radius: 999rpx;
+  background: #ffffff;
+  border: 1rpx solid var(--brand);
   font-size: var(--fs-small);
-  font-weight: 400;
+  color: var(--brand);
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.archive-tag {
+  font-size: var(--fs-tiny);
+  color: var(--muted);
+  padding: 4rpx 14rpx;
+  border-radius: 999rpx;
+  background: #f1f5f4;
+}
+
+.kv-item {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  padding: 20rpx 0;
+  border-bottom: 1rpx solid #dfe7e5;
+}
+
+.kv-item.last {
+  border-bottom: none;
+  padding-bottom: 6rpx;
+}
+
+.kv-label {
+  width: 180rpx;
+  flex-shrink: 0;
+  font-size: var(--fs-body);
   color: var(--muted);
 }
 
-.summary-text {
-  font-size: var(--fs-small);
+.kv-value {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--fs-body);
+  color: var(--ink);
   line-height: 1.6;
-  color: #333;
+  word-break: break-all;
+  text-align: right;
+}
+
+.kv-item-block {
+  flex-direction: column;
+  gap: 8rpx;
+}
+
+.kv-item-block .kv-label {
+  width: auto;
+}
+
+.kv-item-block .kv-value {
+  text-align: left;
+}
+
+/* 用药 / 运动习惯为整段文本，块之间及末块下方都保留细线，分组更清晰 */
+.kv-item-block.last {
+  border-bottom: 1rpx solid #dfe7e5;
+  padding-bottom: 20rpx;
+}
+
+.case-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 32rpx 0 16rpx;
+}
+
+.case-empty-title {
+  font-size: var(--fs-body);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.case-empty-desc {
+  margin-top: 10rpx;
+  font-size: var(--fs-small);
+  color: var(--muted);
+  text-align: center;
+  line-height: 1.6;
+}
+
+.case-empty-btn {
+  margin-top: 24rpx;
+  padding: 14rpx 44rpx;
+  border-radius: 999rpx;
+  border: 1rpx solid var(--brand);
+  color: var(--brand);
+  font-size: var(--fs-small);
+  font-weight: 600;
 }

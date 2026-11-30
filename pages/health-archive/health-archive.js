@@ -1,17 +1,14 @@
-const { fetchMe, fetchGlucoseRecords, fetchGlucoseSummary } = require('../../services/api')
-const { getUserInfo, saveUserInfo, getTodayKey } = require('../../utils/storage')
+const { fetchMe } = require('../../services/api')
+const { getUserInfo, saveUserInfo } = require('../../utils/storage')
+const { computeAge, todayISO } = require('../../utils/birth-date')
 
+// 健康档案看板：只读展示；编辑入口独立到 pages/health-edit。
+// 年龄一律按出生年月实时计算，仅无生日时回退服务端返回的旧 age（老账号兼容）。
 Page({
   data: {
     userInfo: {},
-    todayRecords: '暂无记录',
-    yesterdayRecords: '暂无记录',
-    weekCompliance: '--',
-    weekSummary: '暂无足够数据生成小结'
-  },
-
-  onLoad() {
-    this.loadRecords()
+    birthText: '',
+    ageText: ''
   },
 
   onShow() {
@@ -19,62 +16,36 @@ Page({
     this.loadUserInfo()
   },
 
-  onEditProfile() {
-    wx.navigateTo({ url: '/pages/profile-edit/profile-edit' })
+  onEditHealth() {
+    if (this._opening) return
+    this._opening = true
+    wx.navigateTo({ url: '/pages/health-edit/health-edit', complete: () => { this._opening = false } })
+  },
+
+  onAddCase() {
+    wx.showToast({ title: '病例管理即将上线', icon: 'none' })
   },
 
   loadUserInfo() {
     const cached = getUserInfo()
-    if (cached) {
-      this.setData({ userInfo: cached })
-    }
+    if (cached) this.setData(this.viewOf(cached))
     fetchMe()
       .then((userInfo) => {
         saveUserInfo(userInfo)
-        this.setData({ userInfo })
+        this.setData(this.viewOf(userInfo))
       })
       .catch((err) => {
         wx.showToast({ title: err.message || '资料加载失败', icon: 'none' })
       })
   },
 
-  loadRecords() {
-    const today = new Date()
-    const yesterday = new Date(today.getTime() - 24 * 3600 * 1000)
-    const fmt = (d) => getTodayKey(d)
-
-    fetchGlucoseRecords({ startDate: fmt(today), endDate: fmt(today), pageSize: 100 })
-      .then((page) => this.setData({ todayRecords: this.joinValues(page.records) }))
-      .catch(() => this.setData({ todayRecords: '暂无记录' }))
-
-    fetchGlucoseRecords({ startDate: fmt(yesterday), endDate: fmt(yesterday), pageSize: 100 })
-      .then((page) => this.setData({ yesterdayRecords: this.joinValues(page.records) }))
-      .catch(() => this.setData({ yesterdayRecords: '暂无记录' }))
-
-    fetchGlucoseSummary({})
-      .then((summary) => {
-        this.setData({
-          weekCompliance: `${summary.compliance}%`,
-          weekSummary: this.buildSummary(summary)
-        })
-      })
-      .catch(() => null)
-  },
-
-  joinValues(records) {
-    const list = (records || []).map((r) => r.value)
-    return list.length ? list.join(' / ') : '暂无记录'
-  },
-
-  buildSummary(summary) {
-    if (summary.monthAvg == null) {
-      return '本月暂无血糖记录，去 AI 页完成九时段记录后即可生成小结。'
+  viewOf(userInfo) {
+    const age = computeAge(userInfo.birthDate, userInfo.birthPrecision, todayISO())
+    const fallback = userInfo.age === '' || userInfo.age == null ? '' : String(userInfo.age)
+    return {
+      userInfo,
+      birthText: userInfo.birthDateText || '',
+      ageText: age == null ? fallback : String(age)
     }
-    const parts = [`本月平均血糖 ${summary.monthAvg} mmol/L`]
-    if (summary.monthMax != null && summary.monthMin != null) {
-      parts.push(`波动区间 ${summary.monthMin}~${summary.monthMax}`)
-    }
-    parts.push(`已打卡 ${summary.monthRecordDays} 天`)
-    return `${parts.join('，')}。`
   }
 })

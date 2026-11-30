@@ -21,89 +21,32 @@
       <text class="label">{{i18n.t("昵称", locale)}}</text>
       <input class="input" value="{{form.nickname}}" bindinput="onField" data-key="nickname" maxlength="12" />
     </view>
+    <view class="form-item birth-form-item">
+      <text class="label">{{i18n.t("出生年月", locale)}}</text>
+      <birth-date-field
+        value="{{birthDate}}"
+        precision="{{birthPrecision}}"
+        maxDate="{{today}}"
+        disabled="{{saving}}"
+        bind:change="onBirthChange"
+        bind:invalid="onBirthInvalid"
+      ></birth-date-field>
+    </view>
     <view class="form-item">
       <text class="label">{{i18n.t("年龄", locale)}}</text>
-      <input class="input" type="number" value="{{form.age}}" bindinput="onField" data-key="age" />
+      <view class="readonly-value">{{ageText ? ageText + ' ' + i18n.t('岁', locale) : '--'}}</view>
     </view>
     <view class="form-item profile-link" bindtap="onBindPhone" aria-role="button">
       <text class="label">{{i18n.t("电话号码", locale)}}</text>
       <view class="input">{{form.phone || i18n.t('未绑定，点击绑定', locale)}}<text class="field-arrow">›</text></view>
     </view>
-    <view class="form-item bio-form-item">
+    <view class="bio-field">
       <text class="label">{{i18n.t("个性签名", locale)}}</text>
-      <textarea class="bio-input" value="{{form.bio}}" bindinput="onField" data-key="bio" maxlength="160" placeholder="{{i18n.t('写一句话介绍自己', locale)}}" auto-height />
-    </view>
-    <view class="form-item">
-      <text class="label">{{i18n.t("身高(cm)", locale)}}</text>
-      <input class="input" type="number" value="{{form.height}}" bindinput="onField" data-key="height" placeholder="{{i18n.t('如 170', locale)}}" />
-    </view>
-    <view class="form-item">
-      <text class="label">{{i18n.t("体重(kg)", locale)}}</text>
-      <input class="input" type="digit" value="{{form.weight}}" bindinput="onField" data-key="weight" placeholder="{{i18n.t('如 65.5', locale)}}" />
-    </view>
-    <view class="form-item">
-      <text class="label">{{i18n.t("糖尿病类型", locale)}}</text>
-      <picker
-        class="input"
-        mode="selector"
-        range="{{i18n.list(diabetesOptions, locale)}}"
-        value="{{diabetesIndex}}"
-        bindchange="onDiabetesChange"
-      >
-        <view class="picker-value">{{i18n.t((diabetesOptions[diabetesIndex]), locale)}}</view>
-      </picker>
-    </view>
-    <view class="form-item">
-      <text class="label">{{i18n.t("血糖控制目标", locale)}}</text>
-      <view class="input goal-picker-wrap">
-        <picker mode="selector" range="{{i18n.list(goalProfileOptions, locale)}}" value="{{goalProfileIndex}}" bindchange="onGoalProfileChange">
-          <view class="picker-value">{{i18n.t((goalProfileOptions[goalProfileIndex]), locale)}}</view>
-        </picker>
-        <text wx:if="{{goalProfileIndex === 3}}" class="goal-profile-hint">{{i18n.t('如不确定请咨询产科医生', locale)}}</text>
-      </view>
-    </view>
-    <view class="form-item">
-      <text class="label">{{i18n.t("确诊时间", locale)}}</text>
-      <picker class="input" mode="date" fields="month" start="1900-01" end="{{maxDiagnosisMonth}}" value="{{diagnosisPickerValue}}" bindchange="onDiagnosisChange" disabled="{{saving}}">
-        <view class="date-picker-value"><text>{{form.confirmDate || i18n.t('选择确诊年月', locale)}}</text><view class="calendar-icon"></view></view>
-      </picker>
-      <text wx:if="{{form.confirmDate}}" class="field-clear" catchtap="onClearDiagnosis">{{i18n.t('清除', locale)}}</text>
-    </view>
-    <view class="medication-field">
-      <text class="label">{{i18n.t("用药", locale)}}</text>
-      <text class="medication-hint">{{i18n.t('选择正在使用的药物，可多选', locale)}}</text>
-      <view wx:for="{{medicationGroups}}" wx:for-item="group" wx:key="label" class="medication-group">
-        <text class="medication-group-title">{{i18n.t(group.label, locale)}}</text>
-        <view class="medication-options">
-          <view wx:for="{{group.options}}" wx:key="name" class="medication-option {{item.selected ? 'selected' : ''}} ui-interactive" data-name="{{item.name}}" bindtap="onMedicationTap" aria-role="button" aria-label="{{i18n.t(item.name, locale)}}" hover-class="ui-pressed">
-            <text class="medication-check {{item.selected ? 'checked' : ''}}" aria-hidden="true">✓</text>
-            <text class="medication-name">{{i18n.t(item.name, locale)}}</text>
-          </view>
-        </view>
-        <view wx:if="{{group.key === 'insulin'}}" class="medication-options medication-other-row">
-          <view class="medication-option {{otherInsulinEnabled ? 'selected' : ''}} ui-interactive" bindtap="onOtherInsulin" aria-role="button" hover-class="ui-pressed">
-            <text class="medication-check {{otherInsulinEnabled ? 'checked' : ''}}" aria-hidden="true">✓</text>
-            <text class="medication-name">{{i18n.t('其他胰岛素', locale)}}</text>
-          </view>
-        </view>
-        <textarea wx:if="{{group.key === 'insulin' && otherInsulinEnabled}}" class="other-medication" value="{{otherInsulin}}" bindinput="onOtherInsulinInput" maxlength="256" placeholder="{{i18n.t('填写正在使用的其他胰岛素名称', locale)}}" auto-height disabled="{{saving}}" />
-      </view>
-      <view class="medication-options medication-other-row">
-        <view class="medication-option {{otherMedicationEnabled ? 'selected' : ''}} ui-interactive" bindtap="onOtherMedication" aria-role="button" hover-class="ui-pressed">
-          <text class="medication-check {{otherMedicationEnabled ? 'checked' : ''}}" aria-hidden="true">✓</text>
-          <text class="medication-name">{{i18n.t('其他用药', locale)}}</text>
-        </view>
-      </view>
-      <textarea wx:if="{{otherMedicationEnabled}}" class="other-medication" value="{{otherMedication}}" bindinput="onOtherMedicationInput" maxlength="256" placeholder="{{i18n.t('填写其他药物名称或保留原用药记录', locale)}}" auto-height disabled="{{saving}}" />
-    </view>
-    <view class="exercise-field">
-      <text class="label">{{i18n.t("运动习惯", locale)}}</text>
-      <text class="medication-hint">{{i18n.t('选填，可记录运动方式、频率和时长', locale)}}</text>
-      <textarea class="exercise-input" value="{{form.exercise}}" bindinput="onField" data-key="exercise" maxlength="256" placeholder="{{i18n.t('如：散步，每周3次，每次30分钟', locale)}}" placeholder-class="exercise-placeholder" auto-height disabled="{{saving}}" />
+      <textarea class="bio-input" value="{{form.bio}}" bindinput="onField" data-key="bio" maxlength="160" placeholder="{{i18n.t('写一句话介绍自己', locale)}}" placeholder-class="bio-placeholder" auto-height disabled="{{saving}}" />
     </view>
   </view>
 
-  <view class="card">
+  <view class="card save-card">
     <button class="btn-primary btn-block btn-sm ui-interactive" bindtap="onSave" disabled="{{saving || uploadingAvatar || loading}}" loading="{{saving}}" hover-class="ui-pressed" hover-start-time="0" hover-stay-time="90" hover-stop-propagation="{{true}}">{{i18n.t("保存资料", locale)}}</button>
   </view>
 </view>
