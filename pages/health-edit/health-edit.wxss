@@ -151,13 +151,10 @@
 
 .medication-check {
   font-size: var(--fs-tiny);
-  color: transparent;
+  color: var(--brand);
   line-height: 1;
 }
 
-.medication-check.checked {
-  color: var(--brand);
-}
 
 .medication-name {
   font-size: var(--fs-small);
