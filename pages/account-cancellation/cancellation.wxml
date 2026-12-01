@@ -12,7 +12,7 @@
     <view class="card status-card">
       <text class="status-title">{{i18n.t("注销申请已提交", locale)}}</text>
       <text class="status-line">{{i18n.t("账号将于", locale)}} {{deadline || i18n.t("7 天期满后", locale)}} {{i18n.t("注销，届时血糖、饮食、健康档案与 AI 对话等数据将被永久删除。", locale)}}</text>
-      <text class="status-line">{{i18n.t("在此之前直接登录即可自动终止注销，继续使用账号与全部数据。", locale)}}</text>
+      <text class="status-line">{{i18n.t("在此之前登录时确认撤销注销，即可继续使用账号与全部数据。", locale)}}</text>
     </view>
     <view class="card action-card">
       <button class="btn-ghost btn-block btn-sm" bindtap="onExit">{{i18n.t("退出登录", locale)}}</button>
