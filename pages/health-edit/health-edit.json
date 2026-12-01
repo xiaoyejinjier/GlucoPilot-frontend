@@ -1,0 +1,6 @@
+{
+  "navigationBarTitleText": "健康档案编辑",
+  "usingComponents": {
+    "birth-date-field": "/components/birth-date-field/birth-date-field"
+  }
+}

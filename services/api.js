@@ -645,6 +645,11 @@ function saveHealthProfile(payload) {
   return put('/users/me/health-profile', payload, { auth: true })
 }
 
+/** 局部更新生日（个人信息页专用）：只传生日，避免全量 PUT 清空其他健康字段。 */
+function patchHealthProfile(payload) {
+  return patch('/users/me/health-profile', payload, { auth: true })
+}
+
 function updateSettings(payload) {
   return patch('/users/me/settings', payload, { auth: true })
 }
@@ -837,6 +842,7 @@ module.exports = {
   fetchMe,
   updateProfile,
   saveHealthProfile,
+  patchHealthProfile,
   updateSettings,
   agreeDisclaimer,
   bindPhone,

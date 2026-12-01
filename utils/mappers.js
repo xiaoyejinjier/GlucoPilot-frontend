@@ -1,6 +1,7 @@
 /** 频道 / 展示字段映射（后端数字枚举 ↔ 前端文案） */
 
 const { getFoodImage } = require('./food-images')
+const { formatBirth } = require('./birth-date')
 
 const CHANNEL_CODE_TO_NAME = {
   1: '企业动态',
@@ -88,6 +89,8 @@ const DIABETES_TYPE_TEXT = ['未填写', '1 型糖尿病', '2 型糖尿病', '�
 // 血糖控制目标人群（0一般/1较严格/2较宽松/3妊娠期）；独立于糖尿病类型，前端 option 原文同步加入 i18n
 const GOAL_PROFILE_TEXT = ['一般（默认）', '较严格（年轻、无并发症）', '较宽松（65 岁以上或容易低血糖）', '妊娠期（含妊娠糖尿病）']
 const GENDER_TEXT = ['未填写', '男', '女']
+/** 血型（0未知/1A/2B/3AB/4O），下标即后端枚举码；未知项展示「未知」而非「未填写」。 */
+const BLOOD_TYPE_TEXT = ['未知', 'A', 'B', 'AB', 'O']
 const FEEDBACK_TYPE_TEXT = ['', '产品建议', 'Bug问题', '功能诉求', '其他', '设备支持']
 const FEEDBACK_STATUS_TEXT = ['已收到', '处理中', '已处理', '已关闭']
 const FEEDBACK_STATUS_HINT = [
@@ -161,6 +164,8 @@ function mapUserMe(me) {
   const age = health.age == null ? '' : health.age
   const height = health.height == null ? '' : health.height
   const weight = health.weight == null ? '' : health.weight
+  const birthDate = health.birthDate || ''
+  const birthPrecision = health.birthPrecision == null ? 0 : Number(health.birthPrecision)
   return {
     communityKey: typeof me.communityKey === 'string' ? me.communityKey : '',
     accountStatus: me.accountStatus,
@@ -179,6 +184,14 @@ function mapUserMe(me) {
     diabetesTypeText: health.diabetesTypeText || '',
     confirmDate: health.diagnosedYm || '',
     age,
+    birthDate,
+    birthPrecision,
+    /** 按精度展示：precision=0 → YYYY-MM，否则 YYYY-MM-DD；空串表示未填写 */
+    birthDateText: formatBirth(birthDate, birthPrecision),
+    bloodType: health.bloodType == null ? 0 : Number(health.bloodType),
+    bloodTypeText: health.bloodTypeText || BLOOD_TYPE_TEXT[health.bloodType] || '未知',
+    residence: health.residence || '',
+    occupation: health.occupation || '',
     height,
     weight,
     medication: health.medication || '',
@@ -310,6 +323,8 @@ module.exports = {
   CHANNEL_NAME_TO_CODE,
   DIABETES_TYPE_TEXT,
   GOAL_PROFILE_TEXT,
+  GENDER_TEXT,
+  BLOOD_TYPE_TEXT,
   FEEDBACK_TYPE_TEXT,
   FEEDBACK_STATUS_TEXT,
   FONT_CODE_TO_NAME,
