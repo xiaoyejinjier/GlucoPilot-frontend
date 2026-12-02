@@ -5,7 +5,7 @@ const { identifier } = require('../../utils/consultation')
 const { applyDisplayToCurrentPage } = require('../../utils/display')
 
 Page({
-  data: { displayStyle: '', type: 'CONSULTATION', order: null, loading: false, error: '' },
+  data: { displayStyle: '', type: 'CONSULTATION', order: null, loading: false, error: '', syncWarning: '' },
   onLoad(options) {
     this._orderNo = /^[A-Za-z0-9_-]{1,64}$/.test(options.orderNo || '') ? options.orderNo : ''
     if (options.type === 'RECHARGE') this.setData({ type: 'RECHARGE' })
@@ -19,11 +19,21 @@ Page({
   async load() {
     if (!social.active(this)) return
     const version = this._communityVersion, run = this._run = (this._run || 0) + 1
-    this.setData({ order: null, loading: true, error: '' })
+    this.setData({ order: null, loading: true, error: '', syncWarning: '' })
     if (!this._orderNo) { this.setData({ loading: false, error: '订单不存在' }); return }
     try {
-      const row = await api.detail(this.data.type, this._orderNo)
-      if (social.active(this, version) && run === this._run) this.setData({ order: decorate(row), loading: false })
+      let row = await api.detail(this.data.type, this._orderNo)
+      if (!social.active(this, version) || run !== this._run) return
+      let syncWarning = ''
+      if (this.data.type === 'RECHARGE' && row.status === 'PENDING') {
+        try {
+          row = await api.refreshPayment(this._orderNo)
+        } catch {
+          syncWarning = '部分订单支付状态待核实，请稍后刷新'
+        }
+      }
+      if (social.active(this, version) && run === this._run)
+        this.setData({ order: decorate(row), loading: false, syncWarning })
     } catch (error) {
       if (!social.active(this, version) || run !== this._run) return
       this.setData({ loading: false, error: error.message || '订单加载失败，请重试' })

@@ -43,7 +43,7 @@ function harness(name, overrides = {}) {
   })
   const api = { summary: async () => ({ balanceCents: null }),
     orders: async () => ({ records: [], pages: 0 }), detail: async () => ({}),
-    recharge: async body => state.writes.push(body), refreshWithdrawals: async () => {}, defaultWithdrawalRecipient: async () => ({payeeUserId:null,source:'NONE'}), ...overrides }
+    recharge: async body => state.writes.push(body), refreshExpiredRecharges: async () => ({checked:0,unresolved:false}), refreshWithdrawals: async () => {}, defaultWithdrawalRecipient: async () => ({payeeUserId:null,source:'NONE'}), ...overrides }
   let definition
   const deps = { '../../services/wallet': api, '../../utils/community': social.exports,
     '../../utils/wallet': helpers, '../../utils/withdrawal': require('../../utils/withdrawal'), '../../utils/consultation': require('../../utils/consultation'), '../../utils/display': { applyDisplayToCurrentPage() {} } }
@@ -180,6 +180,48 @@ test('订单详情只从本人接口加载，404不显示旧数据，订单页�
   assert.equal(page.data.order.price, '1.00'); assert.equal(state.navs.length, 0)
   fail = true; await page.load()
   assert.equal(page.data.order, null); assert.equal(page.data.error, '订单不存在')
+})
+
+test('充值列表先核对过期订单，再读取最新状态及已关闭筛选结果',async()=>{
+ const calls=[];let status='PENDING'
+ const h=harness('my-orders',{
+  refreshExpiredRecharges:async()=>{calls.push('refresh');status='CLOSED';return {checked:1,unresolved:false}},
+  orders:async(type,params)=>{calls.push(params.status);return {records:[{orderNo:'SR_expired',type,status,amountCents:100}],pages:1}}
+ })
+ h.page.onLoad({type:'RECHARGE'});h.page.data.status='CLOSED';h.page.onShow();await flush()
+ assert.deepEqual(calls,['refresh','CLOSED']);assert.equal(h.page.data.records[0].status,'CLOSED')
+ assert.equal(h.page.data.syncWarning,'')
+})
+
+test('过期核对失败或未确认时保留服务端订单状态并提示，不伪造已关闭',async()=>{
+ for(const refreshExpiredRecharges of [async()=>({checked:1,unresolved:true}),async()=>{throw Error('offline')}]){
+  const h=harness('my-orders',{refreshExpiredRecharges,
+   orders:async()=>({records:[{orderNo:'SR_unknown',status:'PENDING',amountCents:100}],pages:1})})
+  h.page.onLoad({type:'RECHARGE'});h.page.onShow();await flush()
+  assert.equal(h.page.data.records[0].status,'PENDING');assert.match(h.page.data.syncWarning,/待核实/)
+  assert.equal(h.page.data.error,'')
+ }
+})
+
+test('充值详情核对后显示已关闭或已支付及真实余额快照',async()=>{
+ for(const status of ['CLOSED','PAID']){
+  const h=harness('order-detail',{
+   detail:async()=>({orderNo:'SR_detail',status:'PENDING',amountCents:100}),
+   refreshPayment:async()=>({orderNo:'SR_detail',status,amountCents:100,balanceAfterCents:100})
+  })
+  h.page.onLoad({type:'RECHARGE',orderNo:'SR_detail'});h.page.onShow();await flush()
+  assert.equal(h.page.data.order.status,status);assert.equal(h.page.data.syncWarning,'')
+  assert.equal(h.page.data.order.showBalanceAfter,status==='PAID')
+ }
+})
+
+test('核对充值期间换账号或离页，不再读取旧页面订单或回填结果',async()=>{
+ let resolve,reads=0
+ const pending=new Promise(done=>{resolve=done})
+ const h=harness('my-orders',{refreshExpiredRecharges:()=>pending,orders:async()=>{reads++;return {records:[],pages:0}}})
+ h.page.onLoad({type:'RECHARGE'});h.page.onShow();await flush()
+ h.page.onHide();h.state.token='two';resolve({checked:1,unresolved:false});await flush()
+ assert.equal(reads,0);assert.equal(h.page.data.records.length,0)
 })
 
 test('提现刷新等待后端查单，随后同步审批、到账状态和冻结金额', async () => {

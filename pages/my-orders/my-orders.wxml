@@ -3,6 +3,7 @@
   <view class="wallet-order-hero"><text class="wallet-title">{{i18n.t('我的订单',locale)}}</text><text class="wallet-muted wallet-block">{{i18n.t('充值与问诊，记录清清楚楚',locale)}}</text></view>
   <view class="wallet-tabs"><view class="{{type === 'CONSULTATION' ? 'active' : ''}}" data-type="CONSULTATION" bindtap="onType">{{i18n.t('问诊订单',locale)}}</view><view class="{{type === 'RECHARGE' ? 'active' : ''}}" data-type="RECHARGE" bindtap="onType">{{i18n.t('充值订单',locale)}}</view></view>
   <scroll-view class="wallet-status-scroll" scroll-x="{{true}}"><view class="wallet-statuses"><view wx:for="{{statuses}}" wx:key="code" class="{{status === item.code ? 'active' : ''}}" data-status="{{item.code}}" bindtap="onStatus">{{i18n.t(item.label,locale)}}</view></view></scroll-view>
+  <view wx:if="{{syncWarning}}" class="wallet-note" bindtap="onRetry">{{i18n.t(syncWarning,locale)}}</view>
   <view wx:for="{{records}}" wx:key="orderNo" class="wallet-card wallet-order-card" data-order="{{item.orderNo}}" bindtap="onOpen" hover-class="ui-pressed">
     <view class="wallet-between"><text class="wallet-title">{{i18n.t(item.title,locale)}}</text><text class="wallet-order-status {{item.status === 'PAID' ? 'paid' : ''}}">{{i18n.t(item.statusLabel,locale)}}</text></view>
     <text class="wallet-muted wallet-block">{{i18n.t('订单编号',locale)}}：{{item.orderNo}}</text>

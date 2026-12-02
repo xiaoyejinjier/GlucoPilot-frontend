@@ -13,6 +13,7 @@ module.exports = {
   orders: (type, params) => get(type === 'RECHARGE' ? '/wallet/recharge-orders' : '/consultation-orders', params, { auth: true }),
   detail: (type, orderNo) => get(`${type === 'RECHARGE' ? '/wallet/recharge-orders' : '/consultation-orders'}/${encodeURIComponent(orderNo)}`, null, { auth: true }),
   recharge: body => post('/wallet/recharge-orders', body, { auth: true }),
+  refreshExpiredRecharges: () => post('/wallet/recharge-orders/refresh-expired', {}, { auth: true, timeout: 60000 }),
   payment: orderNo => post(`/wallet/recharge-orders/${encodeURIComponent(orderNo)}/payments`, {}, { auth: true }),
   refreshPayment: orderNo => post(`/wallet/recharge-orders/${encodeURIComponent(orderNo)}/refresh`, {}, { auth: true })
 }

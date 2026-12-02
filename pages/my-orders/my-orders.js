@@ -4,7 +4,7 @@ const { decorate, STATUSES } = require('../../utils/wallet')
 const { applyDisplayToCurrentPage } = require('../../utils/display')
 
 Page({
-  data: { displayStyle: '', type: 'CONSULTATION', statuses: STATUSES, status: '', records: [], pageNum: 0, hasMore: false, loading: false, error: '' },
+  data: { displayStyle: '', type: 'CONSULTATION', statuses: STATUSES, status: '', records: [], pageNum: 0, hasMore: false, loading: false, error: '', syncWarning: '' },
   onLoad(options) { if (options.type === 'RECHARGE') this.setData({ type: 'RECHARGE' }) },
   onShow() {
     if (!getApp().checkLogin()) return
@@ -15,12 +15,24 @@ Page({
   async load(reset = true) {
     if (!social.active(this) || (!reset && (this.data.loading || !this.data.hasMore))) return
     const version = this._communityVersion, run = this._run = (this._run || 0) + 1
+    const type = this.data.type
     const pageNum = reset ? 1 : this.data.pageNum + 1
     const params = { pageNum, pageSize: 10 }
     if (this.data.status) params.status = this.data.status
-    this.setData({ loading: true, error: '', ...(reset ? { records: [], hasMore: false, pageNum: 0 } : {}) })
+    this.setData({ loading: true, error: '', syncWarning: '', ...(reset ? { records: [], hasMore: false, pageNum: 0 } : {}) })
     try {
-      const page = await api.orders(this.data.type, params)
+      if (type === 'RECHARGE') {
+        let syncWarning = ''
+        try {
+          const result = await api.refreshExpiredRecharges()
+          if (result.unresolved) syncWarning = '部分订单支付状态待核实，请稍后刷新'
+        } catch {
+          syncWarning = '部分订单支付状态待核实，请稍后刷新'
+        }
+        if (!social.active(this, version) || run !== this._run) return
+        this.setData({ syncWarning })
+      }
+      const page = await api.orders(type, params)
       if (!social.active(this, version) || run !== this._run) return
       const rows = (page.records || []).map(decorate)
       this.setData({ records: reset ? rows : this.data.records.concat(rows), pageNum,
