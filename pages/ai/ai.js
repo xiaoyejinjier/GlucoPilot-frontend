@@ -280,16 +280,15 @@ Page({
     }
     let index = list.findIndex((device) => String(device.deviceId) === String(selectedDeviceId || ''))
     if (index < 0) index = 0
+    // 打开滚轮时卸下 canvas，避免原生层盖住面板；松手选中后再切数据源。
+    this.cancelChartDraw()
     this.setData({
       devicePickerVisible: true,
       devicePickerMode: mode,
       devicePickerOptions: list,
-      devicePickerIndex: [index]
-    }, () => {
-      // 已去掉汇览项：首次打开时把当前焦点设备落到数据源上。
-      if (!selectedDeviceId && list[index]) {
-        this.applyPickedDevice(mode, list[index].deviceId)
-      }
+      devicePickerScrollAnimated: false,
+      devicePickerScrollTop: index * this.devicePickerItemPx(),
+      devicePickerActiveIndex: index
     })
   },
 
@@ -329,7 +328,9 @@ Page({
 
   closeDevicePicker() {
     if (!this.data.devicePickerVisible) return
-    this.setData({ devicePickerVisible: false })
+    this.setData({ devicePickerVisible: false }, () => {
+      if (this.data.recordPageIndex === 0) this.scheduleChartDraw(this.data.nodes)
+    })
   },
 
   onDevicePickerChange(e) {
@@ -684,23 +685,25 @@ Page({
     this.scheduleChartDraw(nodes)
   },
 
-  scheduleChartDraw(nodes) {
+  scheduleChartDraw(nodes, retryCount) {
     if (this._visible === false
       || this.data.noticeVisible
       || this.data.navigationGuideVisible
+      || this.data.devicePickerVisible
       || this.data.recordPageIndex !== 0) return
     this._chartGeometry = null
-    this._pendingChartNodes = nodes || []
+    this._pendingChartNodes = nodes || this._pendingChartNodes || this.data.nodes || []
     this.cancelChartDraw()
     const drawVersion = (this._chartDrawVersion || 0) + 1
     this._chartDrawVersion = drawVersion
+    const attempt = Number(retryCount) > 0 ? Number(retryCount) : 0
     wx.nextTick(() => {
       if (drawVersion !== this._chartDrawVersion) return
       this._chartDrawTimer = setTimeout(() => {
         if (drawVersion !== this._chartDrawVersion) return
         this._chartDrawTimer = null
-        this.drawChart(this._pendingChartNodes || this.data.nodes || [], drawVersion)
-      }, 60)
+        this.drawChart(this._pendingChartNodes || this.data.nodes || [], drawVersion, attempt)
+      }, attempt === 0 ? 60 : 160)
     })
   },
 
@@ -740,18 +743,29 @@ Page({
     })
   },
 
-  drawChart(nodes, drawVersion = this._chartDrawVersion) {
-    if (drawVersion !== this._chartDrawVersion || this._visible === false || this.data.noticeVisible || this.data.navigationGuideVisible) return
+  drawChart(nodes, drawVersion = this._chartDrawVersion, retryCount = 0) {
+    if (drawVersion !== this._chartDrawVersion
+      || this._visible === false
+      || this.data.noticeVisible
+      || this.data.navigationGuideVisible
+      || this.data.devicePickerVisible) return
     const query = wx.createSelectorQuery().in(this)
     query.select('#glucoseChart').fields({ node: true, size: true }).exec(res => {
-      if (drawVersion !== this._chartDrawVersion || this._visible === false || this.data.noticeVisible || this.data.navigationGuideVisible) return
-      if (!res[0] || !res[0].node) return
+      if (drawVersion !== this._chartDrawVersion
+        || this._visible === false
+        || this.data.noticeVisible
+        || this.data.navigationGuideVisible
+        || this.data.devicePickerVisible) return
+      if (!res[0] || !res[0].node || !res[0].width || !res[0].height) {
+        // swiper/提醒切换后 canvas 常未就绪，短延迟重试避免只剩空坐标轴。
+        if (retryCount < 4) this.scheduleChartDraw(nodes, retryCount + 1)
+        return
+      }
       const canvas = res[0].node
       const ctx = canvas.getContext('2d')
       const dpr = wx.getWindowInfo ? wx.getWindowInfo().pixelRatio : wx.getSystemInfoSync().pixelRatio
       const width = res[0].width
       const height = res[0].height
-      if (!width || !height) return
       canvas.width = width * dpr
       canvas.height = height * dpr
       ctx.scale(dpr, dpr)
@@ -839,7 +853,7 @@ Page({
       }).filter(Boolean) : []
       drawPredictionSeries(ctx, predictionPoints, [referencePoints])
 
-      // 折线只连接有值点
+      // 折线连接有值点；单点时仍画出圆点（下方统一绘制）。
       const valued = allPoints.filter(p => p.has)
       const brand = getTheme(getDisplaySettings().theme).brand
       if (valued.length > 1) {

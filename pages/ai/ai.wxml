@@ -15,7 +15,7 @@
             <text>{{i18n.t("今日血糖曲线图", locale)}}</text>
             <text class="tag tag-ok">{{i18n.t("已记 " + (recordCount) + "/" + (glucoseTotalNodes), locale)}}</text>
           </view>
-          <view wx:if="{{noticeVisible || navigationGuideVisible || recordPageIndex !== 0}}" class="chart-canvas"></view>
+          <view wx:if="{{noticeVisible || navigationGuideVisible || devicePickerVisible || recordPageIndex !== 0}}" class="chart-canvas"></view>
           <canvas wx:else type="2d" id="glucoseChart" class="chart-canvas"
             bindtouchstart="onChartTouchStart" bindtouchmove="onChartTouchMove"
             bindtouchend="onChartTouchEnd" bindtouchcancel="onChartTouchCancel"></canvas>
