@@ -130,6 +130,12 @@ Page({
     unbinding: false,
     simVisible: false,
     simProvider: 'MOCK',
+    simRange: 'day',
+    simRanges: [
+      { code: 'day', name: '今日' },
+      { code: 'week', name: '近一周' },
+      { code: 'month', name: '近一月' }
+    ],
     simCreating: false,
     syncLogsExpanded: false,
     syncLogsLoading: false,
@@ -256,7 +262,7 @@ Page({
 
   onOpenSim() {
     if (!this.current() || this.data.simCreating) return
-    this.setData({ simVisible: true, simProvider: 'MOCK', simCreating: false })
+    this.setData({ simVisible: true, simProvider: 'MOCK', simRange: 'day', simCreating: false })
   },
 
   onCloseSim() {
@@ -269,15 +275,23 @@ Page({
     if (!this.data.simCreating && SYNC_PROVIDERS.has(code)) this.setData({ simProvider: code })
   },
 
+  onPickSimRange(event) {
+    const code = event.currentTarget.dataset.range
+    if (!this.data.simCreating && (code === 'day' || code === 'week' || code === 'month')) {
+      this.setData({ simRange: code })
+    }
+  },
+
   async onSubmitSim() {
     if (!this.current() || !this.data.simVisible || this.data.simCreating) return
     const provider = this.data.simProvider
+    const range = this.data.simRange || 'day'
     const token = this._token
     const lifecycle = this._lifecycle
     this.setData({ simCreating: true })
     wx.showLoading({ title: '生成中', mask: true })
     try {
-      await createSimDeviceAndSync(provider)
+      await createSimDeviceAndSync(provider, range)
       if (!this.current(token, lifecycle)) return
       this.setData({ simCreating: false, simVisible: false })
       wx.showToast({ title: '已生成并同步', icon: 'success' })

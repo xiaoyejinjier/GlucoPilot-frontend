@@ -1,6 +1,6 @@
 /**
  * 按厂商适配器格式随机生成血糖 + 多体征 payload（演示用，非真设备）。
- * 时间：以「现在」为截止，只生成已经过的时段/时刻，避免出现未来点。
+ * 时间：以「现在」为截止；支持今日 / 近一周 / 近一月，只生成已经过的时段/时刻。
  */
 
 const MOCK_NODES = [
@@ -63,6 +63,13 @@ const PROVIDER_DEVICE_CATEGORY = {
   NIGHTSCOUT: 'CGM'
 }
 
+/** 模拟跨度：今日 / 近一周 / 近一月（含今天，不含未来） */
+const SIM_RANGE_DAYS = {
+  day: 1,
+  week: 7,
+  month: 30
+}
+
 function randInt(min, max) {
   return min + Math.floor(Math.random() * (max - min + 1))
 }
@@ -102,6 +109,22 @@ function startOfLocalDay(now) {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, 0, 0, 0)
 }
 
+function endOfLocalDay(now) {
+  const d = now || new Date()
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59, 999)
+}
+
+function parseYmdParts(ymd) {
+  const parts = String(ymd || '')
+    .split('-')
+    .map((part) => Number(part))
+  return {
+    y: parts[0] || 1970,
+    m: parts[1] || 1,
+    d: parts[2] || 1
+  }
+}
+
 /** 本地日历日 + 时分 → LocalDateTime 字符串（无时区，供 MOCK / vitals recordedAt） */
 function localDateTimeAt(ymd, hour, minute, second) {
   return `${ymd}T${pad(hour)}:${pad(minute)}:${pad(second == null ? 0 : second)}`
@@ -116,8 +139,13 @@ function formatLocalDateTime(date) {
   )
 }
 
-function slotDateOnDay(now, hour, minute, second) {
-  const d = now || new Date()
+function slotDateOnYmd(ymd, hour, minute, second) {
+  const parts = parseYmdParts(ymd)
+  return new Date(parts.y, parts.m - 1, parts.d, hour, minute, second == null ? 0 : second, 0)
+}
+
+function slotDateOnDay(dayDate, hour, minute, second) {
+  const d = dayDate || new Date()
   return new Date(d.getFullYear(), d.getMonth(), d.getDate(), hour, minute, second == null ? 0 : second, 0)
 }
 
@@ -126,7 +154,7 @@ function slotDateOnDay(now, hour, minute, second) {
  */
 function pastLocalDateTime(ymd, hour, minute, now) {
   const current = now || new Date()
-  const slot = slotDateOnDay(current, hour, minute, randInt(0, 50))
+  const slot = slotDateOnYmd(ymd, hour, minute, randInt(0, 50))
   if (slot.getTime() <= current.getTime()) {
     return localDateTimeAt(ymd, hour, minute, slot.getSeconds())
   }
@@ -141,6 +169,23 @@ function recordedAtForNode(nodeCode, ymd, now) {
   return pastLocalDateTime(day, hm[0], hm[1], current)
 }
 
+function isSameLocalDay(a, b) {
+  return (
+    a.getFullYear() === b.getFullYear() &&
+    a.getMonth() === b.getMonth() &&
+    a.getDate() === b.getDate()
+  )
+}
+
+/** 指定自然日已到点的实测节点；历史整天返回全部，今天只返回 ≤ now 的节点。 */
+function elapsedGlucoseNodesOnDay(dayDate, now) {
+  const current = now || new Date()
+  const day = dayDate || current
+  if (startOfLocalDay(day).getTime() > startOfLocalDay(current).getTime()) return []
+  if (!isSameLocalDay(day, current)) return MOCK_NODES.slice()
+  return elapsedGlucoseNodes(current)
+}
+
 /** 今天已经到点的实测节点（按默认时刻 ≤ now） */
 function elapsedGlucoseNodes(now) {
   const current = now || new Date()
@@ -153,11 +198,24 @@ function elapsedGlucoseNodes(now) {
   return ['before_breakfast']
 }
 
-/** 今天已流逝小时数（至少留一点余量） */
-function hoursElapsedToday(now) {
+/** 解析模拟跨度，非法值回退今日 */
+function resolveSimDayCount(range) {
+  const key = String(range || 'day').toLowerCase()
+  if (Object.prototype.hasOwnProperty.call(SIM_RANGE_DAYS, key)) return SIM_RANGE_DAYS[key]
+  const n = Number(range)
+  if (Number.isFinite(n) && n >= 1) return Math.min(31, Math.floor(n))
+  return 1
+}
+
+/** 含今天在内的过去 N 个自然日（从早到晚） */
+function eachPastDay(dayCount, now) {
   const current = now || new Date()
-  const elapsed = (current.getTime() - startOfLocalDay(current).getTime()) / 3600000
-  return Math.max(0.2, elapsed)
+  const n = Math.max(1, dayCount || 1)
+  const days = []
+  for (let i = n - 1; i >= 0; i--) {
+    days.push(new Date(current.getFullYear(), current.getMonth(), current.getDate() - i, 12, 0, 0, 0))
+  }
+  return days
 }
 
 /** OffsetDateTime-ish for adapters that use OffsetDateTime.parse */
@@ -167,21 +225,14 @@ function offsetDateTimeFromMs(ms) {
   return `${local.getUTCFullYear()}-${pad(local.getUTCMonth() + 1)}-${pad(local.getUTCDate())}T${pad(local.getUTCHours())}:${pad(local.getUTCMinutes())}:${pad(local.getUTCSeconds())}+08:00`
 }
 
-function hoursAgoOffset(hours, now) {
+function clampMsToNow(ms, now) {
   const current = now || new Date()
-  const capped = Math.min(Math.max(0.05, hours), hoursElapsedToday(current) - 0.02)
-  return offsetDateTimeFromMs(current.getTime() - capped * 3600 * 1000)
-}
-
-function hoursAgoMs(hours, now) {
-  const current = now || new Date()
-  const capped = Math.min(Math.max(0.05, hours), hoursElapsedToday(current) - 0.02)
-  return current.getTime() - capped * 3600 * 1000
+  return Math.min(ms, current.getTime() - randInt(1, 999))
 }
 
 /**
  * 当日多体征样本（与后端 HuaweiVitalAdapter / DeviceSyncFacade 的 vitals 数组格式一致）。
- * 时刻均不超过现在。
+ * 时刻均不超过现在；未到点的指标跳过。
  * @param {string} [ymd]
  * @param {Date} [now]
  */
@@ -195,57 +246,88 @@ function buildVitalsRandom(ymd, now) {
   const sleepLight = Math.max(30, sleepTotal - sleepDeep - sleepRem - randInt(20, 50))
   const sleepAwake = Math.max(10, sleepTotal - sleepDeep - sleepRem - sleepLight)
   const weightKg = randFloat(55, 85, 1)
-  return [
+  const candidates = [
     {
-      metricType: 'BP',
-      recordedAt: pastLocalDateTime(day, 8, randInt(0, 20), current),
-      externalId: `sim-vital-bp-${day}-${stamp}`,
-      systolic: randInt(110, 138),
-      diastolic: randInt(70, 88)
+      hour: 8,
+      minute: 0,
+      row: {
+        metricType: 'BP',
+        externalId: `sim-vital-bp-${day}-${stamp}`,
+        systolic: randInt(110, 138),
+        diastolic: randInt(70, 88)
+      }
     },
     {
-      metricType: 'HR',
-      recordedAt: pastLocalDateTime(day, 8, randInt(25, 40), current),
-      externalId: `sim-vital-hr-${day}-${stamp}`,
-      hrBpm: randInt(58, 92)
+      hour: 8,
+      minute: 25,
+      row: {
+        metricType: 'HR',
+        externalId: `sim-vital-hr-${day}-${stamp}`,
+        hrBpm: randInt(58, 92)
+      }
     },
     {
-      metricType: 'SPO2',
-      recordedAt: pastLocalDateTime(day, 8, randInt(45, 55), current),
-      externalId: `sim-vital-spo2-${day}-${stamp}`,
-      spo2Pct: randInt(95, 99)
+      hour: 8,
+      minute: 45,
+      row: {
+        metricType: 'SPO2',
+        externalId: `sim-vital-spo2-${day}-${stamp}`,
+        spo2Pct: randInt(95, 99)
+      }
     },
     {
-      metricType: 'WEIGHT',
-      recordedAt: pastLocalDateTime(day, 7, randInt(0, 15), current),
-      externalId: `sim-vital-wt-${day}-${stamp}`,
-      weightKg,
-      bmi: randFloat(20, 28, 1),
-      bodyFatPct: randFloat(18, 32, 1)
+      hour: 7,
+      minute: 0,
+      row: {
+        metricType: 'WEIGHT',
+        externalId: `sim-vital-wt-${day}-${stamp}`,
+        weightKg,
+        bmi: randFloat(20, 28, 1),
+        bodyFatPct: randFloat(18, 32, 1)
+      }
     },
     {
-      metricType: 'SLEEP',
-      recordedAt: pastLocalDateTime(day, 6, randInt(30, 50), current),
-      externalId: `sim-vital-sleep-${day}-${stamp}`,
-      sleepTotalMin: sleepTotal,
-      sleepDeepMin: sleepDeep,
-      sleepRemMin: sleepRem,
-      sleepLightMin: sleepLight,
-      sleepAwakeMin: sleepAwake
+      hour: 6,
+      minute: 30,
+      row: {
+        metricType: 'SLEEP',
+        externalId: `sim-vital-sleep-${day}-${stamp}`,
+        sleepTotalMin: sleepTotal,
+        sleepDeepMin: sleepDeep,
+        sleepRemMin: sleepRem,
+        sleepLightMin: sleepLight,
+        sleepAwakeMin: sleepAwake
+      }
     }
   ]
+  return candidates
+    .filter((item) => slotDateOnYmd(day, item.hour, item.minute, 0).getTime() <= current.getTime())
+    .map((item) => {
+      const minute = Math.min(59, item.minute + randInt(0, 12))
+      return Object.assign({}, item.row, {
+        recordedAt: pastLocalDateTime(day, item.hour, minute, current)
+      })
+    })
 }
 
-function buildMockRandom(now) {
+function pickDayNodes(dayDate, now, maxCount) {
+  const eligible = elapsedGlucoseNodesOnDay(dayDate, now)
+  if (!eligible.length) return []
+  const cap = Math.min(eligible.length, Math.max(1, maxCount || eligible.length))
+  const count = Math.min(eligible.length, randInt(1, cap))
+  return shuffle(eligible)
+    .slice(0, count)
+    .sort((a, b) => {
+      const ha = NODE_LOCAL_TIME[a] || [12, 0]
+      const hb = NODE_LOCAL_TIME[b] || [12, 0]
+      return ha[0] * 60 + ha[1] - (hb[0] * 60 + hb[1])
+    })
+}
+
+function buildMockRandomForDay(dayDate, now) {
   const current = now || new Date()
-  const eligible = elapsedGlucoseNodes(current)
-  const count = Math.min(eligible.length, randInt(1, Math.min(4, eligible.length)))
-  const nodes = shuffle(eligible).slice(0, count).sort((a, b) => {
-    const ha = NODE_LOCAL_TIME[a] || [12, 0]
-    const hb = NODE_LOCAL_TIME[b] || [12, 0]
-    return ha[0] * 60 + ha[1] - (hb[0] * 60 + hb[1])
-  })
-  const recordDate = todayYmd(current)
+  const recordDate = todayYmd(dayDate)
+  const nodes = pickDayNodes(dayDate, current, isSameLocalDay(dayDate, current) ? 4 : 6)
   return {
     readings: nodes.map((nodeCode, i) => ({
       recordDate,
@@ -259,45 +341,76 @@ function buildMockRandom(now) {
   }
 }
 
-function buildHuaweiRandom(now) {
+function buildMockRandom(now, dayCount) {
   const current = now || new Date()
+  const readings = []
+  const vitals = []
+  eachPastDay(dayCount || 1, current).forEach((dayDate) => {
+    const dayPayload = buildMockRandomForDay(dayDate, current)
+    readings.push.apply(readings, dayPayload.readings)
+    vitals.push.apply(vitals, dayPayload.vitals)
+  })
+  if (!readings.length) {
+    const fallback = buildMockRandomForDay(current, current)
+    return fallback
+  }
+  return { readings, vitals }
+}
+
+function buildHuaweiRandomForDay(dayDate, now) {
+  const current = now || new Date()
+  const ymd = todayYmd(dayDate)
   const eligibleMeasures = Object.keys(HUAWEI_MEASURE_TO_NODE)
     .map(Number)
-    .filter((measureTime) => {
-      const nodeCode = HUAWEI_MEASURE_TO_NODE[measureTime]
-      return elapsedGlucoseNodes(current).includes(nodeCode)
-    })
-  const pool = eligibleMeasures.length ? eligibleMeasures : [1]
-  const count = Math.min(pool.length, randInt(1, Math.min(3, pool.length)))
+    .filter((measureTime) => elapsedGlucoseNodesOnDay(dayDate, current).includes(HUAWEI_MEASURE_TO_NODE[measureTime]))
+  const pool = eligibleMeasures.length ? eligibleMeasures : isSameLocalDay(dayDate, current) ? [1] : []
+  if (!pool.length) return { samplePoints: [], vitals: [] }
+  const count = Math.min(pool.length, randInt(1, Math.min(isSameLocalDay(dayDate, current) ? 3 : 5, pool.length)))
   const times = shuffle(pool).slice(0, count).sort((a, b) => a - b)
-  const day = todayYmd(current)
   return {
     samplePoints: times.map((measureTime, i) => {
       const nodeCode = HUAWEI_MEASURE_TO_NODE[measureTime] || 'before_breakfast'
       const hm = NODE_LOCAL_TIME[nodeCode] || [8, 0]
-      const slot = slotDateOnDay(current, hm[0], hm[1], randInt(0, 40))
-      const startTime = Math.min(slot.getTime(), current.getTime() - 1000 * (i + 1))
+      const slot = slotDateOnYmd(ymd, hm[0], hm[1], randInt(0, 40))
+      const startTime = clampMsToNow(slot.getTime(), current) - i
       return {
         startTime,
-        originalDataCollectorId: `sim-hw-${randInt(10000, 99999)}`,
+        originalDataCollectorId: `sim-hw-${ymd}-${randInt(10000, 99999)}`,
         value: [
           { fieldName: 'level', floatValue: randFloat(3.5, 12.0, 1) },
           { fieldName: 'measure_time', integerValue: measureTime }
         ]
       }
     }),
-    vitals: buildVitalsRandom(day, current)
+    vitals: buildVitalsRandom(ymd, current)
   }
 }
 
-function buildNightscoutRandom(now) {
+function buildHuaweiRandom(now, dayCount) {
   const current = now || new Date()
-  const spanHours = Math.min(6, hoursElapsedToday(current))
-  const count = Math.min(4, Math.max(1, Math.ceil(spanHours)))
+  const samplePoints = []
+  const vitals = []
+  eachPastDay(dayCount || 1, current).forEach((dayDate) => {
+    const dayPayload = buildHuaweiRandomForDay(dayDate, current)
+    samplePoints.push.apply(samplePoints, dayPayload.samplePoints)
+    vitals.push.apply(vitals, dayPayload.vitals)
+  })
+  if (!samplePoints.length) {
+    return buildHuaweiRandomForDay(current, current)
+  }
+  return { samplePoints, vitals }
+}
+
+function buildNightscoutRandomForDay(dayDate, now, pointsPerDay) {
+  const current = now || new Date()
+  const dayEnd = isSameLocalDay(dayDate, current) ? current.getTime() : endOfLocalDay(dayDate).getTime()
+  const dayStart = startOfLocalDay(dayDate).getTime() + 6 * 3600 * 1000
+  const span = Math.max(60 * 1000, dayEnd - dayStart)
+  const count = Math.max(1, pointsPerDay || 4)
   const list = []
   for (let i = 0; i < count; i++) {
-    const ago = (spanHours * (i + 1)) / (count + 1)
-    const date = hoursAgoMs(ago, current)
+    const date = clampMsToNow(dayStart + Math.floor((span * (i + 1)) / (count + 1)), current)
+    if (date > current.getTime()) continue
     list.push({
       type: 'sgv',
       sgv: randInt(70, 200),
@@ -308,82 +421,128 @@ function buildNightscoutRandom(now) {
   }
   return {
     entries: list,
-    vitals: buildVitalsRandom(todayYmd(current), current)
+    vitals: buildVitalsRandom(todayYmd(dayDate), current)
   }
 }
 
-function buildHealthConnectRandom(now) {
+function buildNightscoutRandom(now, dayCount) {
   const current = now || new Date()
-  const eligible = HC_MEALS.filter((mealType) => {
-    const nodeCode = HC_MEAL_TO_NODE[mealType]
-    return elapsedGlucoseNodes(current).includes(nodeCode)
+  const n = dayCount || 1
+  const pointsPerDay = n >= 30 ? randInt(3, 4) : n >= 7 ? randInt(4, 6) : randInt(3, 6)
+  const entries = []
+  const vitals = []
+  eachPastDay(n, current).forEach((dayDate) => {
+    const dayPayload = buildNightscoutRandomForDay(dayDate, current, pointsPerDay)
+    entries.push.apply(entries, dayPayload.entries)
+    vitals.push.apply(vitals, dayPayload.vitals)
   })
-  const pool = eligible.length ? eligible : ['BEFORE_BREAKFAST']
-  const count = Math.min(pool.length, randInt(1, Math.min(3, pool.length)))
+  if (!entries.length) {
+    return buildNightscoutRandomForDay(current, current, 3)
+  }
+  return { entries, vitals }
+}
+
+function buildHealthConnectRandomForDay(dayDate, now) {
+  const current = now || new Date()
+  const ymd = todayYmd(dayDate)
+  const eligible = HC_MEALS.filter((mealType) =>
+    elapsedGlucoseNodesOnDay(dayDate, current).includes(HC_MEAL_TO_NODE[mealType])
+  )
+  const pool = eligible.length ? eligible : isSameLocalDay(dayDate, current) ? ['BEFORE_BREAKFAST'] : []
+  if (!pool.length) return { records: [], vitals: [] }
+  const count = Math.min(pool.length, randInt(1, Math.min(isSameLocalDay(dayDate, current) ? 3 : 5, pool.length)))
   const meals = shuffle(pool).slice(0, count)
   return {
     records: meals.map((mealType, i) => {
       const nodeCode = HC_MEAL_TO_NODE[mealType] || 'before_breakfast'
       const hm = NODE_LOCAL_TIME[nodeCode] || [8, 0]
-      const slot = slotDateOnDay(current, hm[0], hm[1], 0)
-      const agoHours = Math.max(0.05, (current.getTime() - Math.min(slot.getTime(), current.getTime())) / 3600000)
+      const slot = clampMsToNow(slotDateOnYmd(ymd, hm[0], hm[1], randInt(0, 40)).getTime(), current) - i
       return {
-        id: `sim-hc-${Date.now()}-${i}`,
+        id: `sim-hc-${ymd}-${Date.now()}-${i}`,
         level: { millimolesPerLiter: randFloat(3.5, 12.0, 1) },
-        time: hoursAgoOffset(agoHours + i * 0.01, current),
+        time: offsetDateTimeFromMs(slot),
         mealType
       }
     }),
-    vitals: buildVitalsRandom(todayYmd(current), current)
+    vitals: buildVitalsRandom(ymd, current)
   }
 }
 
-function buildAppleHealthRandom(now) {
+function buildHealthConnectRandom(now, dayCount) {
   const current = now || new Date()
+  const records = []
+  const vitals = []
+  eachPastDay(dayCount || 1, current).forEach((dayDate) => {
+    const dayPayload = buildHealthConnectRandomForDay(dayDate, current)
+    records.push.apply(records, dayPayload.records)
+    vitals.push.apply(vitals, dayPayload.vitals)
+  })
+  if (!records.length) return buildHealthConnectRandomForDay(current, current)
+  return { records, vitals }
+}
+
+function buildAppleHealthRandomForDay(dayDate, now) {
+  const current = now || new Date()
+  const ymd = todayYmd(dayDate)
   const eligible = Object.keys(HUAWEI_MEASURE_TO_NODE)
     .map(Number)
-    .filter((mealTime) => elapsedGlucoseNodes(current).includes(HUAWEI_MEASURE_TO_NODE[mealTime]))
-  const pool = eligible.length ? eligible : [1]
-  const count = Math.min(pool.length, randInt(1, Math.min(3, pool.length)))
+    .filter((mealTime) => elapsedGlucoseNodesOnDay(dayDate, current).includes(HUAWEI_MEASURE_TO_NODE[mealTime]))
+  const pool = eligible.length ? eligible : isSameLocalDay(dayDate, current) ? [1] : []
+  if (!pool.length) return { samples: [], vitals: [] }
+  const count = Math.min(pool.length, randInt(1, Math.min(isSameLocalDay(dayDate, current) ? 3 : 5, pool.length)))
   const mealCodes = shuffle(pool).slice(0, count).sort((a, b) => a - b)
   return {
     samples: mealCodes.map((mealTime, i) => {
       const nodeCode = HUAWEI_MEASURE_TO_NODE[mealTime] || 'before_breakfast'
       const hm = NODE_LOCAL_TIME[nodeCode] || [8, 0]
-      const slot = slotDateOnDay(current, hm[0], hm[1], 0)
-      const agoHours = Math.max(0.05, (current.getTime() - Math.min(slot.getTime(), current.getTime())) / 3600000)
+      const slot = clampMsToNow(slotDateOnYmd(ymd, hm[0], hm[1], randInt(0, 40)).getTime(), current) - i
       return {
-        uuid: `sim-apple-${Date.now()}-${i}-${randInt(100, 999)}`,
+        uuid: `sim-apple-${ymd}-${Date.now()}-${i}-${randInt(100, 999)}`,
         quantity: randFloat(3.5, 12.0, 1),
         unit: 'mmol/L',
-        startDate: hoursAgoOffset(agoHours + i * 0.01, current),
+        startDate: offsetDateTimeFromMs(slot),
         metadata: {
           HKMetadataKeyBloodGlucoseMealTime: mealTime
         }
       }
     }),
-    vitals: buildVitalsRandom(todayYmd(current), current)
+    vitals: buildVitalsRandom(ymd, current)
   }
+}
+
+function buildAppleHealthRandom(now, dayCount) {
+  const current = now || new Date()
+  const samples = []
+  const vitals = []
+  eachPastDay(dayCount || 1, current).forEach((dayDate) => {
+    const dayPayload = buildAppleHealthRandomForDay(dayDate, current)
+    samples.push.apply(samples, dayPayload.samples)
+    vitals.push.apply(vitals, dayPayload.vitals)
+  })
+  if (!samples.length) return buildAppleHealthRandomForDay(current, current)
+  return { samples, vitals }
 }
 
 /**
  * @param {string} provider
- * @returns {object|array}
+ * @param {string|number} [range] day|week|month 或天数
+ * @returns {object}
  */
-function buildRandomPayload(provider) {
+function buildRandomPayload(provider, range) {
   const code = String(provider || '').toUpperCase()
   const now = new Date()
+  const dayCount = resolveSimDayCount(range)
   switch (code) {
     case 'MOCK':
-      return buildMockRandom(now)
+      return buildMockRandom(now, dayCount)
     case 'HUAWEI':
-      return buildHuaweiRandom(now)
+      return buildHuaweiRandom(now, dayCount)
     case 'NIGHTSCOUT':
-      return buildNightscoutRandom(now)
+      return buildNightscoutRandom(now, dayCount)
     case 'HEALTH_CONNECT':
-      return buildHealthConnectRandom(now)
+      return buildHealthConnectRandom(now, dayCount)
     case 'APPLE_HEALTH':
-      return buildAppleHealthRandom(now)
+      return buildAppleHealthRandom(now, dayCount)
     default:
       throw new Error('不支持的厂商: ' + provider)
   }
@@ -448,6 +607,10 @@ module.exports = {
   generateSimDeviceSn,
   recordedAtForNode,
   elapsedGlucoseNodes,
+  elapsedGlucoseNodesOnDay,
+  resolveSimDayCount,
+  eachPastDay,
+  SIM_RANGE_DAYS,
   PROVIDER_LABELS,
   PROVIDER_DEVICE_CATEGORY
 }

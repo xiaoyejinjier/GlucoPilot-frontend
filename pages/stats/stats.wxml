@@ -20,25 +20,19 @@
   <!-- 血糖视图保留所选月份指标；日历视图按“月份 → 日期 → 明细”展示。 -->
   <view wx:if="{{activeView === 'glucose'}}" class="card">
       <view class="section-title">{{i18n.t((year) + "年" + (month) + "月指标", locale)}}</view>
-      <scroll-view wx:if="{{glucoseDeviceOptions.length}}" scroll-x class="vital-device-tabs" enhanced show-scrollbar="{{false}}">
-        <view
-          class="vital-device-tab {{!glucoseSelectedDeviceId ? 'on' : ''}} ui-interactive"
-          data-id=""
-          bindtap="onGlucoseDeviceTap"
-          hover-class="ui-pressed"
-          hover-start-time="0"
-          hover-stay-time="90"
-          hover-stop-propagation="{{true}}">{{i18n.t("最新汇览", locale)}}</view>
-        <view
-          wx:for="{{glucoseDeviceOptions}}"
-          wx:key="deviceId"
-          class="vital-device-tab {{glucoseSelectedDeviceId === item.deviceId ? 'on' : ''}} ui-interactive"
-          data-id="{{item.deviceId}}"
-          bindtap="onGlucoseDeviceTap"
-          hover-class="ui-pressed"
-          hover-start-time="0"
-          hover-stay-time="90"
-          hover-stop-propagation="{{true}}">{{i18n.t((item.deviceName), locale)}}</view>
+      <scroll-view wx:if="{{glucoseDeviceOptions.length}}" scroll-x enhanced show-scrollbar="{{false}}" class="vital-device-tabs">
+        <view class="vital-device-tabs-inner">
+          <view
+            wx:for="{{glucoseDeviceOptions}}"
+            wx:key="deviceId"
+            class="vital-device-tab {{glucoseSelectedDeviceId === item.deviceId ? 'on' : ''}} ui-interactive"
+            data-id="{{item.deviceId}}"
+            bindtap="onGlucoseDeviceTap"
+            hover-class="ui-pressed"
+            hover-start-time="0"
+            hover-stay-time="90"
+            hover-stop-propagation="{{true}}">{{i18n.t((item.deviceName), locale)}}</view>
+        </view>
       </scroll-view>
       <view class="metric-row">
         <view class="metric-box">
@@ -141,54 +135,24 @@
           {{i18n.t((item.label), locale)}}
         </view>
       </scroll-view>
-      <scroll-view
-        wx:if="{{deviceCategoryKey !== 'GLUCOSE' && vitalDeviceOptions.length}}"
-        scroll-x
-        class="vital-device-tabs"
-        enhanced
-        show-scrollbar="{{false}}">
-        <view
-          class="vital-device-tab {{!vitalSelectedDeviceId ? 'on' : ''}} ui-interactive"
-          data-id=""
-          bindtap="onVitalDeviceTap"
-          hover-class="ui-pressed"
-          hover-start-time="0"
-          hover-stay-time="90"
-          hover-stop-propagation="{{true}}">{{i18n.t("全部设备", locale)}}</view>
-        <view
-          wx:for="{{vitalDeviceOptions}}"
-          wx:key="deviceId"
-          class="vital-device-tab {{vitalSelectedDeviceId === item.deviceId ? 'on' : ''}} ui-interactive"
-          data-id="{{item.deviceId}}"
-          bindtap="onVitalDeviceTap"
-          hover-class="ui-pressed"
-          hover-start-time="0"
-          hover-stay-time="90"
-          hover-stop-propagation="{{true}}">{{i18n.t((item.deviceName), locale)}}</view>
-      </scroll-view>
 
-      <block wx:if="{{deviceCategoryKey === 'GLUCOSE'}}">
-        <scroll-view wx:if="{{glucoseDeviceOptions.length}}" scroll-x class="vital-device-tabs" enhanced show-scrollbar="{{false}}">
-          <view
-            class="vital-device-tab {{!glucoseSelectedDeviceId ? 'on' : ''}} ui-interactive"
-            data-id=""
-            bindtap="onGlucoseDeviceTap"
-            hover-class="ui-pressed"
-            hover-start-time="0"
-            hover-stay-time="90"
-            hover-stop-propagation="{{true}}">{{i18n.t("最新汇览", locale)}}</view>
-          <view
-            wx:for="{{glucoseDeviceOptions}}"
-            wx:key="deviceId"
-            class="vital-device-tab {{glucoseSelectedDeviceId === item.deviceId ? 'on' : ''}} ui-interactive"
-            data-id="{{item.deviceId}}"
-            bindtap="onGlucoseDeviceTap"
-            hover-class="ui-pressed"
-            hover-start-time="0"
-            hover-stay-time="90"
-            hover-stop-propagation="{{true}}">{{i18n.t((item.deviceName), locale)}}</view>
+      <block wx:if="{{deviceCategoryKey === 'GLUCOSE' || deviceCategoryKey === 'ALL'}}">
+        <view wx:if="{{deviceCategoryKey === 'ALL'}}" class="section-title day-section-title">{{i18n.t("血糖九时段", locale)}}</view>
+        <scroll-view wx:if="{{glucoseDeviceOptions.length}}" scroll-x enhanced show-scrollbar="{{false}}" class="vital-device-tabs">
+          <view class="vital-device-tabs-inner">
+            <view
+              wx:for="{{glucoseDeviceOptions}}"
+              wx:key="deviceId"
+              class="vital-device-tab {{glucoseSelectedDeviceId === item.deviceId ? 'on' : ''}} ui-interactive"
+              data-id="{{item.deviceId}}"
+              bindtap="onGlucoseDeviceTap"
+              hover-class="ui-pressed"
+              hover-start-time="0"
+              hover-stay-time="90"
+              hover-stop-propagation="{{true}}">{{i18n.t((item.deviceName), locale)}}</view>
+          </view>
         </scroll-view>
-        <view wx:if="{{glucoseSelectedDeviceId}}" class="calendar-tip">{{i18n.t("当前按所选设备同步快照查看；主页九时段仍显示最新一次同步。", locale)}}</view>
+        <view wx:if="{{deviceCategoryKey === 'ALL' && glucoseSelectedDeviceId}}" class="calendar-tip device-filter-tip">{{i18n.t("仅筛选血糖快照，与下方体征设备互不影响。", locale)}}</view>
         <view class="metric-row day-detail-metrics">
           <view class="metric-box">
             <text class="metric-val">{{i18n.t((dayLoading || dayLoadFailed ? '—' : dayCompleted + '/9'), locale)}}</text>
@@ -248,7 +212,31 @@
         </view>
       </block>
 
-      <block wx:else>
+      <block wx:if="{{deviceCategoryKey !== 'GLUCOSE'}}">
+        <view wx:if="{{deviceCategoryKey === 'ALL'}}" class="section-title day-section-title">{{i18n.t("其它体征", locale)}}</view>
+        <scroll-view wx:if="{{vitalDeviceOptions.length}}" scroll-x enhanced show-scrollbar="{{false}}" class="vital-device-tabs">
+          <view class="vital-device-tabs-inner">
+            <view
+              class="vital-device-tab {{!vitalSelectedDeviceId ? 'on' : ''}} ui-interactive"
+              data-id=""
+              bindtap="onVitalDeviceTap"
+              hover-class="ui-pressed"
+              hover-start-time="0"
+              hover-stay-time="90"
+              hover-stop-propagation="{{true}}">{{i18n.t("全部设备", locale)}}</view>
+            <view
+              wx:for="{{vitalDeviceOptions}}"
+              wx:key="deviceId"
+              class="vital-device-tab {{vitalSelectedDeviceId === item.deviceId ? 'on' : ''}} ui-interactive"
+              data-id="{{item.deviceId}}"
+              bindtap="onVitalDeviceTap"
+              hover-class="ui-pressed"
+              hover-start-time="0"
+              hover-stay-time="90"
+              hover-stop-propagation="{{true}}">{{i18n.t((item.deviceName), locale)}}</view>
+          </view>
+        </scroll-view>
+        <view wx:if="{{deviceCategoryKey === 'ALL' && vitalSelectedDeviceId}}" class="calendar-tip device-filter-tip">{{i18n.t("仅筛选下方体征，与血糖设备互不影响。", locale)}}</view>
         <view class="metric-row day-detail-metrics">
           <view class="metric-box">
             <text class="metric-val">{{i18n.t((vitalLoading || vitalLoadFailed ? '—' : vitalOverview.deviceCount), locale)}}</text>
@@ -268,7 +256,7 @@
           <text>{{i18n.t("体征加载失败", locale)}}</text>
           <button class="btn-ghost btn-sm calendar-retry ui-interactive" bindtap="onRetryVitals" hover-class="ui-pressed" hover-start-time="0" hover-stay-time="90" hover-stop-propagation="{{true}}">{{i18n.t("重新加载", locale)}}</button>
         </view>
-        <view wx:elif="{{!vitalDevices.length}}" class="empty-tip">{{i18n.t("当日暂无该类型设备体征。可切换到「血糖」查看九时段，或去设备页完成云授权同步。", locale)}}</view>
+        <view wx:elif="{{!vitalDevices.length}}" class="empty-tip">{{i18n.t(deviceCategoryKey === 'ALL' ? "当日暂无其它体征数据。血糖见上方九时段；也可去设备页完成云授权同步。" : "当日暂无该类型设备体征。可切换到「血糖」查看九时段，或去设备页完成云授权同步。", locale)}}</view>
         <view wx:else class="vital-device-list">
           <view wx:for="{{vitalDevices}}" wx:key="deviceId" class="vital-device-card">
             <view class="vital-device-heading">

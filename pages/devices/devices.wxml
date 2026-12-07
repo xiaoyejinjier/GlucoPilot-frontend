@@ -273,7 +273,7 @@
         <text>{{i18n.t("生成模拟数据", locale)}}</text>
         <text wx:if="{{!simCreating}}" class="serial-close ui-interactive" bindtap="onCloseSim" aria-role="button" hover-class="ui-pressed" hover-start-time="0" hover-stay-time="90" hover-stop-propagation="{{true}}">{{i18n.t("取消", locale)}}</text>
       </view>
-      <text class="serial-note">{{i18n.t("将自动绑定一台该厂商模拟设备，并随机生成血糖演示数据写入账号。非真表、非厂家云。", locale)}}</text>
+      <text class="serial-note">{{i18n.t("将自动绑定一台该厂商模拟设备，并按所选跨度随机生成血糖与体征演示数据。仅写入当前时间之前的点，非真表、非厂家云。", locale)}}</text>
       <text class="input-label">{{i18n.t("厂商", locale)}} <text class="required-mark">*</text></text>
       <view class="provider-grid">
         <view
@@ -285,8 +285,19 @@
           hover-class="ui-pressed" hover-start-time="0" hover-stay-time="90" hover-stop-propagation="{{true}}"
         >{{item.name}}</view>
       </view>
+      <text class="input-label">{{i18n.t("数据跨度", locale)}} <text class="required-mark">*</text></text>
+      <view class="provider-grid">
+        <view
+          wx:for="{{simRanges}}"
+          wx:key="code"
+          class="provider-chip {{simRange === item.code ? 'on' : ''}} ui-interactive"
+          data-range="{{item.code}}"
+          bindtap="onPickSimRange"
+          hover-class="ui-pressed" hover-start-time="0" hover-stay-time="90" hover-stop-propagation="{{true}}"
+        >{{i18n.t((item.name), locale)}}</view>
+      </view>
       <button class="search-button serial-save ui-interactive" loading="{{simCreating}}" disabled="{{simCreating}}" bindtap="onSubmitSim" hover-class="ui-pressed" hover-start-time="0" hover-stay-time="90" hover-stop-propagation="{{true}}">{{i18n.t("生成并同步", locale)}}</button>
-      <text class="serial-footnote">{{i18n.t("每次生成新 SN，可多次创建多台模拟设备", locale)}}</text>
+      <text class="serial-footnote">{{i18n.t("每次生成新 SN；近一周/近一月会写入多日数据，且不含当前时间之后的点", locale)}}</text>
     </view>
   </view>
 </view>

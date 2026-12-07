@@ -33,6 +33,14 @@ function dateKey(year, month, day) {
   return `${year}-${pad2(month)}-${pad2(day)}`
 }
 
+/** 去掉「最新汇览」后：优先沿用已选设备，否则取列表第一台。 */
+function pickGlucoseDeviceId(options, preferred) {
+  const list = Array.isArray(options) ? options : []
+  const preferredId = preferred != null && preferred !== '' ? String(preferred) : ''
+  if (preferredId && list.some((device) => String(device.deviceId) === preferredId)) return preferredId
+  return list.length ? String(list[0].deviceId || '') : ''
+}
+
 /** 两条曲线共用纵轴，低/高预测值也必须完整显示。 */
 function getWeekYAxis(points) {
   const values = []
@@ -232,9 +240,20 @@ Page({
       })
       return
     }
-    if (this.data.deviceCategoryKey === 'GLUCOSE') {
+    const key = this.data.deviceCategoryKey
+    // 「全部」同时展示血糖九时段与其它体征；仅「血糖」走血糖明细。
+    if (key === 'GLUCOSE') {
       return this.loadGlucoseDayRecords(day)
     }
+    if (key === 'ALL') {
+      return Promise.all([this.loadGlucoseDayRecords(day), this.loadVitalDayRecords(day)])
+    }
+    this.setData({
+      dayRecords: [],
+      dayCompleted: 0,
+      dayCompletion: 0,
+      dayGlucoseAvg: '--'
+    })
     return this.loadVitalDayRecords(day)
   },
 
@@ -245,99 +264,111 @@ Page({
     this._dayRequestVersion = requestVersion
     this.setData({ dayLoading: true, dayLoadFailed: false, dayRecords: [],
       dayCompleted: 0, dayCompletion: 0, dayGlucoseAvg: '--' })
-    return Promise.all([
-      fetchGlucoseDeviceDay(date, glucoseSelectedDeviceId || undefined),
-      fetchDayMeals(date)
-    ])
-      .then(([deviceDay, mealDay]) => {
+
+    const applyDayPayload = (deviceDay, mealDay, options, selectedDeviceId) => {
+      const glucoseByNode = {}
+      ;(deviceDay.nodes || []).forEach((node) => {
+        if (!node || !node.nodeCode) return
+        glucoseByNode[node.nodeCode] = {
+          nodeCode: node.nodeCode,
+          value: node.glucoseValue,
+          recordedAt: node.recordedAt
+        }
+      })
+      const mealByNode = {}
+      ;((mealDay && mealDay.meals) || []).forEach((meal) => { mealByNode[meal.nodeCode] = meal })
+
+      const glucoseValues = (deviceDay.nodes || [])
+        .map((node) => Number(node.glucoseValue))
+        .filter((value) => Number.isFinite(value))
+      const dayRecords = GLUCOSE_NODES.map((node) => {
+        if (node.isMeal) {
+          const meal = mealByNode[node.id]
+          return {
+            id: node.id,
+            name: node.name,
+            kind: 'meal',
+            recorded: !!meal,
+            detail: meal ? buildMealDetails(meal, date) : null,
+            text: meal
+              ? (meal.foodsText ? `已记录 · ${meal.foodsText}` : '正餐已记录')
+              : '未记录'
+          }
+        }
+        const record = glucoseByNode[node.id]
+        return {
+          id: node.id,
+          name: node.name,
+          kind: 'glucose',
+          recorded: !!record && record.value != null && record.value !== '',
+          text: record && record.value != null && record.value !== ''
+            ? `${record.value} mmol/L`
+            : '未记录'
+        }
+      })
+      const completed = dayRecords.filter((record) => record.recorded).length
+      const average = glucoseValues.length
+        ? (glucoseValues.reduce((sum, value) => sum + value, 0) / glucoseValues.length).toFixed(1)
+        : '--'
+      this.setData({
+        glucoseDeviceOptions: options,
+        glucoseSelectedDeviceId: selectedDeviceId,
+        glucoseDeviceSource: deviceDay.source || 'DEVICE',
+        dayRecords,
+        selectedCount: completed,
+        dayCompleted: completed,
+        dayCompletion: Math.round(completed * 100 / GLUCOSE_NODES.length),
+        dayGlucoseAvg: average,
+        dayLoading: false,
+        dayLoadFailed: false
+      }, () => {
+        if (this._reminderFocusPending && this.data.reminderNodeCode && requestVersion === this._dayRequestVersion) {
+          this._reminderFocusPending = false
+          wx.pageScrollTo({ selector: '#reminder-node-' + this.data.reminderNodeCode, duration: 250 })
+        }
+      })
+    }
+
+    const fetchDay = (deviceId, allowReselect) =>
+      Promise.all([
+        fetchGlucoseDeviceDay(date, deviceId || undefined),
+        fetchDayMeals(date)
+      ]).then(([deviceDay, mealDay]) => {
         if (requestVersion !== this._dayRequestVersion) return
         const options = (deviceDay.deviceOptions || []).map((device) => ({
           deviceId: String(device.deviceId || ''),
           deviceName: device.deviceName || '未命名设备',
           deviceCategory: String(device.deviceCategory || '').toUpperCase()
         }))
-        const selectedFromApi = deviceDay.selectedDeviceId ? String(deviceDay.selectedDeviceId) : ''
-        const glucoseByNode = {}
-        ;(deviceDay.nodes || []).forEach((node) => {
-          if (!node || !node.nodeCode) return
-          glucoseByNode[node.nodeCode] = {
-            nodeCode: node.nodeCode,
-            value: node.glucoseValue,
-            recordedAt: node.recordedAt
-          }
-        })
-        const mealByNode = {}
-        ;((mealDay && mealDay.meals) || []).forEach((meal) => { mealByNode[meal.nodeCode] = meal })
-
-        const glucoseValues = (deviceDay.nodes || [])
-          .map((node) => Number(node.glucoseValue))
-          .filter((value) => Number.isFinite(value))
-        const dayRecords = GLUCOSE_NODES.map((node) => {
-          if (node.isMeal) {
-            const meal = mealByNode[node.id]
-            return {
-              id: node.id,
-              name: node.name,
-              kind: 'meal',
-              recorded: !!meal,
-              detail: meal ? buildMealDetails(meal, date) : null,
-              text: meal
-                ? (meal.foodsText ? `已记录 · ${meal.foodsText}` : '正餐已记录')
-                : '未记录'
-            }
-          }
-          const record = glucoseByNode[node.id]
-          return {
-            id: node.id,
-            name: node.name,
-            kind: 'glucose',
-            recorded: !!record && record.value != null && record.value !== '',
-            text: record && record.value != null && record.value !== ''
-              ? `${record.value} mmol/L`
-              : '未记录'
-          }
-        })
-        const completed = dayRecords.filter((record) => record.recorded).length
-        const average = glucoseValues.length
-          ? (glucoseValues.reduce((sum, value) => sum + value, 0) / glucoseValues.length).toFixed(1)
-          : '--'
-        this.setData({
-          glucoseDeviceOptions: options,
-          glucoseSelectedDeviceId: selectedFromApi,
-          glucoseDeviceSource: deviceDay.source || 'LATEST',
-          dayRecords,
-          selectedCount: completed,
-          dayCompleted: completed,
-          dayCompletion: Math.round(completed * 100 / GLUCOSE_NODES.length),
-          dayGlucoseAvg: average,
-          dayLoading: false,
-          dayLoadFailed: false
-        }, () => {
-          if (this._reminderFocusPending && this.data.reminderNodeCode && requestVersion === this._dayRequestVersion) {
-            this._reminderFocusPending = false
-            wx.pageScrollTo({ selector: '#reminder-node-' + this.data.reminderNodeCode, duration: 250 })
-          }
-        })
-      })
-      .catch((err) => {
-        if (requestVersion !== this._dayRequestVersion) return
-        this.setData({
-          dayRecords: [],
-          dayCompleted: 0,
-          dayCompletion: 0,
-          dayGlucoseAvg: '--',
-          dayLoading: false,
-          dayLoadFailed: true
-        })
-        if (!err || err.code !== 40100) {
-          wx.showToast({ title: (err && err.message) || '当日记录加载失败', icon: 'none' })
+        const nextId = pickGlucoseDeviceId(
+          options,
+          deviceId || (deviceDay.selectedDeviceId ? String(deviceDay.selectedDeviceId) : '')
+        )
+        if (allowReselect && nextId && nextId !== String(deviceId || '')) {
+          return fetchDay(nextId, false)
         }
+        applyDayPayload(deviceDay, mealDay, options, nextId)
       })
+
+    return fetchDay(glucoseSelectedDeviceId || '', true).catch((err) => {
+      if (requestVersion !== this._dayRequestVersion) return
+      this.setData({
+        dayRecords: [],
+        dayCompleted: 0,
+        dayCompletion: 0,
+        dayGlucoseAvg: '--',
+        dayLoading: false,
+        dayLoadFailed: true
+      })
+      if (!err || err.code !== 40100) {
+        wx.showToast({ title: (err && err.message) || '当日记录加载失败', icon: 'none' })
+      }
+    })
   },
 
   onGlucoseDeviceTap(e) {
     const deviceId = e.currentTarget.dataset.id == null ? '' : String(e.currentTarget.dataset.id)
-    if (deviceId === String(this.data.glucoseSelectedDeviceId || '')) return
+    if (!deviceId || deviceId === String(this.data.glucoseSelectedDeviceId || '')) return
     this.setData({ glucoseSelectedDeviceId: deviceId }, () => {
       if (this.data.activeView === 'calendar' && this.data.viewMode === 'day') {
         this.loadGlucoseDayRecords(this.data.selectedDay)
@@ -418,8 +449,7 @@ Page({
     const key = e.currentTarget.dataset.key
     if (!key || key === this.data.deviceCategoryKey) return
     this.setData({ deviceCategoryKey: key, vitalSelectedDeviceId: '' }, () => {
-      if (key === 'GLUCOSE') return this.loadGlucoseDayRecords(this.data.selectedDay)
-      this.loadVitalDayRecords(this.data.selectedDay)
+      this.buildDayRecords(this.data.selectedDay)
     })
   },
 
@@ -468,20 +498,27 @@ Page({
     const { year, month, selectedDay, glucoseSelectedDeviceId } = this.data
     const day = selectedDay || 1
     const date = dateKey(year, month, day)
-    return fetchGlucoseDeviceDay(date, glucoseSelectedDeviceId || undefined)
-      .then((payload) => {
+    const load = (deviceId, allowReselect) =>
+      fetchGlucoseDeviceDay(date, deviceId || undefined).then((payload) => {
         const options = (payload.deviceOptions || []).map((device) => ({
           deviceId: String(device.deviceId || ''),
           deviceName: device.deviceName || '未命名设备',
           deviceCategory: String(device.deviceCategory || '').toUpperCase()
         }))
+        const nextId = pickGlucoseDeviceId(
+          options,
+          deviceId || (payload.selectedDeviceId ? String(payload.selectedDeviceId) : '')
+        )
+        if (allowReselect && nextId && nextId !== String(deviceId || '')) {
+          return load(nextId, false)
+        }
         this.setData({
           glucoseDeviceOptions: options,
-          glucoseSelectedDeviceId: payload.selectedDeviceId ? String(payload.selectedDeviceId) : '',
-          glucoseDeviceSource: payload.source || 'LATEST'
+          glucoseSelectedDeviceId: nextId,
+          glucoseDeviceSource: payload.source || 'DEVICE'
         })
       })
-      .catch(() => {})
+    return load(glucoseSelectedDeviceId || '', true).catch(() => {})
   },
 
   onPrevMonth() {

@@ -620,8 +620,9 @@ function fetchVitalsDay(date, deviceCategory, deviceId) {
 /**
  * 选厂商 → 自动绑定模拟设备 → 随机 payload 同步。
  * @param {string} provider
+ * @param {string|number} [range] day|week|month，默认今日；不含当前时间之后的数据
  */
-function createSimDeviceAndSync(provider) {
+function createSimDeviceAndSync(provider, range) {
   const {
     buildRandomPayload,
     nextSimDeviceName,
@@ -631,7 +632,7 @@ function createSimDeviceAndSync(provider) {
   const code = String(provider || '').toUpperCase()
   const deviceSn = generateSimDeviceSn(code)
   const deviceCategory = providerDeviceCategory(code)
-  const payload = buildRandomPayload(code)
+  const payload = buildRandomPayload(code, range || 'day')
   // 先拉已有设备，按同厂商模拟设备序号生成「模拟血糖仪1/2/3…」
   return fetchMyDevices()
     .then((devices) => {
