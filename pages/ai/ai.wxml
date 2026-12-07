@@ -171,19 +171,20 @@
   <view
     wx:if="{{devicePickerVisible}}"
     class="device-picker-mask"
-    bindtap="closeDevicePicker"
+    catchtap="closeDevicePicker"
     catchtouchmove="noop">
-    <view class="device-picker-panel" catchtap="noop" catchtouchmove="noop">
+    <view class="device-picker-panel" catchtap="noop">
       <view class="device-picker-head">
         <text class="device-picker-title">{{i18n.t("切换设备", locale)}}</text>
-        <text class="device-picker-close ui-interactive" bindtap="closeDevicePicker" hover-class="ui-pressed" hover-start-time="0" hover-stay-time="90">{{i18n.t("关闭", locale)}}</text>
+        <text class="device-picker-close ui-interactive" catchtap="closeDevicePicker" hover-class="ui-pressed" hover-start-time="0" hover-stay-time="90">{{i18n.t("关闭", locale)}}</text>
       </view>
       <text class="device-picker-hint">{{i18n.t("上下滑动，松手即选中", locale)}}</text>
       <picker-view
         class="device-picker-wheel"
         value="{{devicePickerIndex}}"
         indicator-style="height: 72rpx;"
-        bindchange="onDevicePickerChange">
+        bindchange="onDevicePickerChange"
+        bindpickend="onDevicePickerChange">
         <picker-view-column>
           <view
             wx:for="{{devicePickerOptions}}"

@@ -168,7 +168,13 @@ Page({
 
   onReady() {
     if (this.getTabBar && this.getTabBar() && this.getTabBar().refreshGuide) this.getTabBar().refreshGuide()
-    if (this.data.recordPageIndex === 0) this.scheduleChartDraw(this.data.nodes)
+    if (this.data.recordPageIndex === 0) {
+      this.scheduleChartDraw(this.data.nodes)
+      // 首屏 swiper 布局稳定后再补画一次，避免只剩空坐标轴。
+      setTimeout(() => {
+        if (this._visible !== false) this.scheduleChartDraw(this.data.nodes)
+      }, 220)
+    }
   },
 
   onNavigationGuideComplete() {
@@ -280,15 +286,13 @@ Page({
     }
     let index = list.findIndex((device) => String(device.deviceId) === String(selectedDeviceId || ''))
     if (index < 0) index = 0
-    // 打开滚轮时卸下 canvas，避免原生层盖住面板；松手选中后再切数据源。
+    // 打开面板时卸下 canvas，避免原生层盖住右侧选择器；松手/变更后再切数据源。
     this.cancelChartDraw()
     this.setData({
       devicePickerVisible: true,
       devicePickerMode: mode,
       devicePickerOptions: list,
-      devicePickerScrollAnimated: false,
-      devicePickerScrollTop: index * this.devicePickerItemPx(),
-      devicePickerActiveIndex: index
+      devicePickerIndex: [index]
     })
   },
 
