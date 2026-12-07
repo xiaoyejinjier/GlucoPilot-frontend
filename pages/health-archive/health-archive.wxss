@@ -89,12 +89,6 @@
   text-align: left;
 }
 
-/* 用药 / 运动习惯为整段文本，块之间及末块下方都保留细线，分组更清晰 */
-.kv-item-block.last {
-  border-bottom: 1rpx solid #dfe7e5;
-  padding-bottom: 20rpx;
-}
-
 .case-section { margin-top: 24rpx; }
 .case-heading { display: flex; align-items: center; justify-content: space-between; gap: 16rpx; flex-wrap: wrap; }
 .case-heading .section-title { margin: 0; }

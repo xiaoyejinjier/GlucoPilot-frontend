@@ -88,8 +88,11 @@
 }
 
 .birth-form-item .label {
+  /* 与健康档案编辑页保持一致，标题对齐输入主行而不是下方提示。 */
+  display: flex;
+  align-items: center;
+  min-height: 64rpx;
   line-height: 1.6;
-  padding-top: 6rpx;
 }
 
 .bio-field {

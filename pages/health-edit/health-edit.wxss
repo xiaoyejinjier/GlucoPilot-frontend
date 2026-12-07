@@ -41,8 +41,11 @@
 }
 
 .birth-form-item .label {
+  /* 与生日输入和日历按钮共用主行高度，校验提示换行时不牵动标题。 */
+  display: flex;
+  align-items: center;
+  min-height: 64rpx;
   line-height: 1.6;
-  padding-top: 6rpx;
 }
 
 .date-picker-value {
