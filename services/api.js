@@ -625,13 +625,15 @@ function createSimDeviceAndSync(provider) {
   const {
     buildRandomPayload,
     providerLabel,
+    providerDeviceCategory,
     generateSimDeviceSn
   } = require('./device-sim-generator')
   const code = String(provider || '').toUpperCase()
   const deviceSn = generateSimDeviceSn(code)
   const deviceName = providerLabel(code)
+  const deviceCategory = providerDeviceCategory(code)
   const payload = buildRandomPayload(code)
-  return bindDevice({ deviceSn, provider: code, deviceName }).then((device) =>
+  return bindDevice({ deviceSn, provider: code, deviceName, deviceCategory }).then((device) =>
     syncDeviceGlucose({ provider: code, deviceSn, payload }).then((syncResult) => ({
       device,
       syncResult,
@@ -655,12 +657,34 @@ function syncMockGlucose(readings, deviceSn) {
 }
 
 function defaultMockReadings() {
+  const { recordedAtForNode } = require('./device-sim-generator')
   const d = new Date()
   const recordDate = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
   return [
-    { recordDate, nodeCode: 'before_breakfast', value: 5.8, unit: 'MMOL_L', externalRecordId: `mock-bb-${recordDate}` },
-    { recordDate, nodeCode: 'after_breakfast', value: 7.6, unit: 'MMOL_L', externalRecordId: `mock-ab-${recordDate}` },
-    { recordDate, nodeCode: 'before_lunch', value: 6.1, unit: 'MMOL_L', externalRecordId: `mock-bl-${recordDate}` }
+    {
+      recordDate,
+      nodeCode: 'before_breakfast',
+      value: 5.8,
+      unit: 'MMOL_L',
+      recordedAt: recordedAtForNode('before_breakfast', recordDate),
+      externalRecordId: `mock-bb-${recordDate}`
+    },
+    {
+      recordDate,
+      nodeCode: 'after_breakfast',
+      value: 7.6,
+      unit: 'MMOL_L',
+      recordedAt: recordedAtForNode('after_breakfast', recordDate),
+      externalRecordId: `mock-ab-${recordDate}`
+    },
+    {
+      recordDate,
+      nodeCode: 'before_lunch',
+      value: 6.1,
+      unit: 'MMOL_L',
+      recordedAt: recordedAtForNode('before_lunch', recordDate),
+      externalRecordId: `mock-bl-${recordDate}`
+    }
   ]
 }
 

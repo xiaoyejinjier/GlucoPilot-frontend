@@ -1,6 +1,13 @@
 const { GLUCOSE_NODES, getGlucoseStatus } = require('../../utils/constants')
 const { t } = require('../../utils/locales/en')
-const { fetchDayBoard, fetchDayMeals, fetchGlucoseRecords, fetchVitalsSummary } = require('../../services/api')
+const {
+  fetchDayBoard,
+  fetchDayMeals,
+  fetchGlucoseRecords,
+  fetchGlucoseDeviceDay,
+  fetchMyDevices,
+  fetchVitalsSummary
+} = require('../../services/api')
 
 const VITAL_METRIC_LABELS = {
   BP: '血压',
@@ -8,6 +15,15 @@ const VITAL_METRIC_LABELS = {
   SPO2: '血氧',
   WEIGHT: '体重',
   SLEEP: '睡眠'
+}
+
+/** 展示用参考区间（仅 UI，非医疗诊断）。 */
+const VITAL_BAR_SPECS = {
+  BP: { scaleMin: 70, scaleMax: 180, okMin: 90, okMax: 140, hint: '参考 90–140' },
+  HR: { scaleMin: 40, scaleMax: 140, okMin: 50, okMax: 100, hint: '参考 50–100' },
+  SPO2: { scaleMin: 85, scaleMax: 100, okMin: 95, okMax: 100, hint: '参考 ≥95' },
+  SLEEP: { scaleMin: 0, scaleMax: 12, okMin: 7, okMax: 9, hint: '参考 7–9' },
+  WEIGHT: { scaleMin: 40, scaleMax: 120, okMin: null, okMax: null, hint: '' }
 }
 
 const DEVICE_CATEGORY_LABELS = {
@@ -25,22 +41,64 @@ const DEVICE_CATEGORY_LABELS = {
   OTHER: '其他'
 }
 
+function clampPercent(value) {
+  if (!Number.isFinite(value)) return 0
+  if (value < 0) return 0
+  if (value > 100) return 100
+  return Math.round(value)
+}
+
+function parseVitalBarValue(metricType, displayValue) {
+  const text = String(displayValue == null ? '' : displayValue).trim()
+  if (!text || text === '--') return null
+  if (metricType === 'BP') {
+    const match = text.match(/(\d+(?:\.\d+)?)\s*[/／]/)
+    if (match) return Number(match[1])
+    const alone = Number(text)
+    return Number.isFinite(alone) ? alone : null
+  }
+  const num = Number(String(text).replace(/[^\d.-]/g, ''))
+  return Number.isFinite(num) ? num : null
+}
+
+function buildVitalBar(metricType, displayValue) {
+  const spec = VITAL_BAR_SPECS[metricType]
+  const value = parseVitalBarValue(metricType, displayValue)
+  if (!spec || value == null) {
+    return { barPercent: 0, barStatus: 'neutral', barHint: '' }
+  }
+  const span = spec.scaleMax - spec.scaleMin
+  const barPercent = span > 0 ? clampPercent(((value - spec.scaleMin) / span) * 100) : 0
+  if (spec.okMin == null || spec.okMax == null) {
+    return { barPercent, barStatus: 'neutral', barHint: spec.hint || '' }
+  }
+  let barStatus = 'ok'
+  if (value < spec.okMin) barStatus = 'low'
+  else if (value > spec.okMax) barStatus = 'high'
+  return { barPercent, barStatus, barHint: spec.hint || '' }
+}
+
 function mapVitalMetric(item) {
   const metricType = String((item && item.metricType) || '').toUpperCase()
   const deviceName = (item && item.deviceName) || ''
   const category = String((item && item.deviceCategory) || '').toUpperCase()
   const categoryLabel = DEVICE_CATEGORY_LABELS[category] || ''
   const sourceParts = [deviceName, categoryLabel].filter(Boolean)
+  const displayValue = (item && item.displayValue) != null && item.displayValue !== '' ? String(item.displayValue) : '--'
+  const bar = buildVitalBar(metricType, displayValue)
   return {
     metricType,
     label: VITAL_METRIC_LABELS[metricType] || metricType || '体征',
-    displayValue: (item && item.displayValue) != null && item.displayValue !== '' ? String(item.displayValue) : '--',
+    displayValue,
     unit: (item && item.unit) || '',
     recordedAt: (item && item.recordedAt) || '',
     deviceId: (item && item.deviceId) || '',
     deviceName,
     deviceCategory: category,
-    sourceText: sourceParts.length ? ('来源 · ' + sourceParts.join(' · ')) : '来源 · 已同步设备'
+    sourceText: sourceParts.length ? ('来源 · ' + sourceParts.join(' · ')) : '来源 · 已同步设备',
+    barPercent: bar.barPercent,
+    barStatus: bar.barStatus,
+    barHint: bar.barHint
   }
 }
 const { getToken } = require('../../utils/request')
@@ -76,11 +134,18 @@ Page({
     noticeVisible: false,
     navigationGuideVisible: false,
     recordPageIndex: 0,
+    hasBoundDevices: false,
+    glucoseSelectedDeviceId: '',
+    glucoseDeviceOptions: [],
     vitalMetrics: [],
     vitalDeviceOptions: [],
     vitalSelectedDeviceId: '',
     vitalLoading: false,
-    vitalLoadFailed: false
+    vitalLoadFailed: false,
+    devicePickerVisible: false,
+    devicePickerMode: 'glucose',
+    devicePickerOptions: [],
+    devicePickerIndex: [0]
   },
 
   onShow() {
@@ -95,6 +160,7 @@ Page({
     applyDisplayToCurrentPage()
     // 先用本地缓存立即渲染，再用数据库中的当天记录校准页面。
     this.loadData()
+    this.refreshBoundDevices()
     this.syncTodayFromServer()
     if (this.data.recordPageIndex === 1) this.loadVitalSummary()
     this.startRecordWindowTimer()
@@ -118,6 +184,7 @@ Page({
     this._chartTouch = null
     this.stopRecordWindowTimer()
     this.cancelChartDraw()
+    if (this.data.devicePickerVisible) this.setData({ devicePickerVisible: false })
   },
 
   onUnload() {
@@ -134,6 +201,256 @@ Page({
   },
 
   onAddDevice() { wx.navigateTo({ url: '/pages/device-add/device-add' }) },
+
+  refreshBoundDevices() {
+    const token = getToken()
+    if (!token) {
+      this.setData({ hasBoundDevices: false })
+      return Promise.resolve([])
+    }
+    return fetchMyDevices()
+      .then((list) => {
+        const devices = Array.isArray(list) ? list : []
+        this._boundDevices = devices
+        this.setData({ hasBoundDevices: devices.length > 0 })
+        return devices
+      })
+      .catch((err) => {
+        this._boundDevices = []
+        this.setData({ hasBoundDevices: false })
+        if (err && err.code !== 40100) console.warn('加载已绑定设备失败', err)
+        return []
+      })
+  },
+
+  onDeviceEntryTap() {
+    if (!this.data.hasBoundDevices) {
+      this.onAddDevice()
+      return
+    }
+    if (this.data.recordPageIndex === 1) {
+      this.openVitalDevicePicker()
+      return
+    }
+    this.openGlucoseDevicePicker()
+  },
+
+  labelText(zh) {
+    return t(zh, this.data.locale) || zh
+  },
+
+  noop() {},
+
+  mapBoundDevicesFallback() {
+    return (this._boundDevices || []).map((device) => ({
+      deviceId: String(device.id || ''),
+      deviceName: device.deviceName || '未命名设备',
+      deviceCategory: String(device.deviceCategory || '').toUpperCase()
+    })).filter((device) => device.deviceId)
+  },
+
+  ensureGlucoseDeviceOptions() {
+    if ((this.data.glucoseDeviceOptions || []).length) {
+      return Promise.resolve(this.data.glucoseDeviceOptions)
+    }
+    const recordDate = getTodayKey()
+    return fetchGlucoseDeviceDay(recordDate)
+      .then((payload) => {
+        const options = (payload.deviceOptions || []).map((device) => ({
+          deviceId: String(device.deviceId || ''),
+          deviceName: device.deviceName || '未命名设备',
+          deviceCategory: String(device.deviceCategory || '').toUpperCase()
+        })).filter((device) => device.deviceId)
+        const next = options.length ? options : this.mapBoundDevicesFallback()
+        this.setData({ glucoseDeviceOptions: next })
+        return next
+      })
+      .catch(() => {
+        const fallback = this.mapBoundDevicesFallback()
+        this.setData({ glucoseDeviceOptions: fallback })
+        return fallback
+      })
+  },
+
+  showDevicePicker(mode, options, selectedDeviceId) {
+    const list = (options || []).filter((device) => device && device.deviceId)
+    if (!list.length) {
+      wx.showToast({ title: this.labelText('暂无可用设备'), icon: 'none' })
+      return
+    }
+    let index = list.findIndex((device) => String(device.deviceId) === String(selectedDeviceId || ''))
+    if (index < 0) index = 0
+    this.setData({
+      devicePickerVisible: true,
+      devicePickerMode: mode,
+      devicePickerOptions: list,
+      devicePickerIndex: [index]
+    }, () => {
+      // 已去掉汇览项：首次打开时把当前焦点设备落到数据源上。
+      if (!selectedDeviceId && list[index]) {
+        this.applyPickedDevice(mode, list[index].deviceId)
+      }
+    })
+  },
+
+  applyPickedDevice(mode, deviceId) {
+    const id = String(deviceId || '')
+    if (!id) return
+    if (mode === 'vital') {
+      if (id === String(this.data.vitalSelectedDeviceId || '')) return
+      this.setData({ vitalSelectedDeviceId: id }, () => this.loadVitalSummary(true))
+      return
+    }
+    if (id === String(this.data.glucoseSelectedDeviceId || '')) return
+    this.setData({ glucoseSelectedDeviceId: id }, () => this.reloadGlucoseForDevice())
+  },
+
+  openGlucoseDevicePicker() {
+    this.ensureGlucoseDeviceOptions().then((options) => {
+      this.showDevicePicker('glucose', options, this.data.glucoseSelectedDeviceId)
+    })
+  },
+
+  openVitalDevicePicker() {
+    const show = (options) => {
+      this.showDevicePicker('vital', options, this.data.vitalSelectedDeviceId)
+    }
+    if ((this.data.vitalDeviceOptions || []).length) {
+      show(this.data.vitalDeviceOptions)
+      return
+    }
+    this.loadVitalSummary(true).then(() => {
+      const options = (this.data.vitalDeviceOptions || []).length
+        ? this.data.vitalDeviceOptions
+        : this.mapBoundDevicesFallback()
+      show(options)
+    })
+  },
+
+  closeDevicePicker() {
+    if (!this.data.devicePickerVisible) return
+    this.setData({ devicePickerVisible: false })
+  },
+
+  onDevicePickerChange(e) {
+    const indexes = (e && e.detail && e.detail.value) || [0]
+    const index = Number(indexes[0]) || 0
+    const options = this.data.devicePickerOptions || []
+    const picked = options[index]
+    this.setData({ devicePickerIndex: [index] })
+    if (!picked || !picked.deviceId) return
+    this.applyPickedDevice(this.data.devicePickerMode, picked.deviceId)
+  },
+
+  reloadGlucoseForDevice() {
+    const token = getToken()
+    if (!token) return Promise.resolve()
+    const recordDate = getTodayKey()
+    const deviceId = this.data.glucoseSelectedDeviceId || ''
+    const syncVersion = (this._syncVersion || 0) + 1
+    this._syncVersion = syncVersion
+    if (!deviceId) {
+      return this.syncTodayFromServerLatest()
+    }
+    return Promise.all([
+      settled(fetchGlucoseDeviceDay(recordDate, deviceId)),
+      settled(fetchDayMeals(recordDate))
+    ]).then(([deviceResult, mealResult]) => {
+      if (syncVersion !== this._syncVersion || this._visible === false || recordDate !== getTodayKey() || getToken() !== token) return
+      if (!deviceResult.value) {
+        if (deviceResult.error && deviceResult.error.code !== 40100) {
+          console.warn('按设备加载血糖失败', deviceResult.error)
+          wx.showToast({ title: this.labelText('加载失败，请重试'), icon: 'none' })
+        }
+        return
+      }
+      this.applyGlucoseDeviceDay(deviceResult.value, mealResult.value || null, recordDate)
+    })
+  },
+
+  applyGlucoseDeviceDay(deviceDay, mealDay, recordDate) {
+    const day = recordDate || getTodayKey()
+    const now = new Date()
+    const options = (deviceDay.deviceOptions || []).map((device) => ({
+      deviceId: String(device.deviceId || ''),
+      deviceName: device.deviceName || '未命名设备',
+      deviceCategory: String(device.deviceCategory || '').toUpperCase()
+    }))
+    const glucoseByNode = {}
+    ;(deviceDay.nodes || []).forEach((node) => {
+      if (!node || !node.nodeCode) return
+      glucoseByNode[node.nodeCode] = node
+    })
+    const mealByNode = {}
+    ;((mealDay && mealDay.meals) || []).forEach((meal) => {
+      mealByNode[meal.nodeCode] = meal
+    })
+    // 正餐仍写入本地缓存；实测点仅展示所选设备快照，避免盖掉「最新汇览」缓存。
+    if (mealDay) {
+      const cached = getRecords(day)
+      const records = { ...cached }
+      GLUCOSE_NODES.filter((node) => node.isMeal).forEach((node) => delete records[node.id])
+      ;(mealDay.meals || []).forEach((meal) => {
+        records[meal.nodeCode] = {
+          id: meal.id,
+          type: 'meal',
+          foods: meal.foodsText || '',
+          carbs: meal.carbsG,
+          hunger: HUNGER_LEVEL_TEXT[meal.hungerLevel] || '',
+          predictedGlucose: meal.predictNow,
+          suggestedGlucose: meal.predictSuggest,
+          supplement: meal.supplementText || '',
+          imageUrl: meal.mediaUrl || ''
+        }
+      })
+      replaceDayRecords(day, records)
+    }
+    this._displayRecordDate = day
+    this._chartTapVersion = (this._chartTapVersion || 0) + 1
+    this._chartTouch = null
+    const nodes = GLUCOSE_NODES.map((n) => {
+      if (n.isMeal) {
+        const meal = mealByNode[n.id]
+        return {
+          ...n,
+          ...getNodeRecordWindow(n.id, now),
+          value: null,
+          predictionValue: meal ? meal.predictSuggest : null,
+          recordedAt: '',
+          sourceType: undefined,
+          remark: '',
+          status: getGlucoseStatus(null),
+          hasRecord: !!meal
+        }
+      }
+      const row = glucoseByNode[n.id]
+      const value = row && row.glucoseValue != null ? row.glucoseValue : null
+      return {
+        ...n,
+        ...getNodeRecordWindow(n.id, now),
+        value,
+        predictionValue: null,
+        recordedAt: row && row.recordedAt ? row.recordedAt : '',
+        sourceType: 'DEVICE',
+        remark: '',
+        status: getGlucoseStatus(value),
+        hasRecord: value != null && value !== ''
+      }
+    })
+    const selected = nodes.find((node) => node.id === this.data.selectedChartNodeId)
+    const chartSelection = getChartPointDetails(selected)
+    this.setData({
+      nodes,
+      chartSelection,
+      selectedChartNodeId: chartSelection ? chartSelection.nodeId : '',
+      recordCount: nodes.filter((node) => (node.isMeal ? node.hasRecord : hasMeasuredGlucose(node))).length,
+      glucoseTotalNodes: 9,
+      timeRuleHint: getRecordWindowHint(now),
+      glucoseDeviceOptions: options,
+      glucoseSelectedDeviceId: deviceDay.selectedDeviceId ? String(deviceDay.selectedDeviceId) : (this.data.glucoseSelectedDeviceId || '')
+    })
+    this.scheduleChartDraw(nodes)
+  },
 
   onOpenStats() {
     if (this._openingStats) return
@@ -231,8 +548,15 @@ Page({
   },
 
   syncTodayFromServer() {
+    if (this.data.glucoseSelectedDeviceId) {
+      return this.reloadGlucoseForDevice()
+    }
+    return this.syncTodayFromServerLatest()
+  },
+
+  syncTodayFromServerLatest() {
     const token = getToken()
-    if (!token) return
+    if (!token) return Promise.resolve()
 
     const recordDate = getTodayKey()
     const syncVersion = (this._syncVersion || 0) + 1
@@ -240,9 +564,10 @@ Page({
     return Promise.all([
       settled(fetchDayBoard(recordDate)),
       settled(fetchDayMeals(recordDate)),
-      settled(fetchGlucoseRecords({ startDate: recordDate, endDate: recordDate, pageSize: 100 }))
+      settled(fetchGlucoseRecords({ startDate: recordDate, endDate: recordDate, pageSize: 100 })),
+      settled(fetchGlucoseDeviceDay(recordDate))
     ])
-      .then(([boardResult, mealResult, glucoseResult]) => {
+      .then(([boardResult, mealResult, glucoseResult, deviceDayResult]) => {
         if (syncVersion !== this._syncVersion || this._visible === false || recordDate !== getTodayKey() || getToken() !== token) return
         const cached = getRecords(recordDate)
         const records = { ...cached }
@@ -293,6 +618,19 @@ Page({
         }
 
         replaceDayRecords(recordDate, records)
+        const deviceOptions = ((deviceDayResult.value && deviceDayResult.value.deviceOptions) || []).map((device) => ({
+          deviceId: String(device.deviceId || ''),
+          deviceName: device.deviceName || '未命名设备',
+          deviceCategory: String(device.deviceCategory || '').toUpperCase()
+        }))
+        if (deviceOptions.length) {
+          this.setData({
+            glucoseDeviceOptions: deviceOptions,
+            glucoseSelectedDeviceId: ''
+          })
+        } else {
+          this.setData({ glucoseSelectedDeviceId: '' })
+        }
         this.loadData()
 
         const errors = [boardResult.error, mealResult.error, glucoseResult.error].filter(Boolean)

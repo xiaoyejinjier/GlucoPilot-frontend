@@ -1,4 +1,4 @@
-# Chinese UI text<TAB>English. User-authored content is deliberately excluded.
+﻿# Chinese UI text<TAB>English. User-authored content is deliberately excluded.
 部分订单支付状态待核实，请稍后刷新	Some payment results are unconfirmed. Please refresh again later.
 记录	Records
 设备管理	Devices
@@ -2412,3 +2412,12 @@ SN：	SN:\s
 十一月	November
 十二月	December
 出生日期为今天，请确认是否正确	Date of birth is today; please confirm it is correct
+今日概览	Today overview
+参考区间仅供展示	Ranges for display only
+参考 90–140	Ref 90–140
+参考 50–100	Ref 50–100
+参考 ≥95	Ref ≥95
+参考 7–9	Ref 7–9
+暂无可用设备	No devices available
+上下滑动，松手即选中	Scroll, release to select
+切换设备	Switch device

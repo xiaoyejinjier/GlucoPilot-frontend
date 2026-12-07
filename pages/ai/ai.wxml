@@ -39,7 +39,7 @@
         <view class="card daily-record-card">
           <view class="section-title record-section-heading">
             <text>{{i18n.t("今日九时段记录", locale)}}</text>
-            <text class="bind-device-link ui-interactive" bindtap="onAddDevice" aria-role="button" hover-class="ui-pressed" hover-start-time="0" hover-stay-time="90" hover-stop-propagation="{{true}}">{{i18n.t("绑定设备", locale)}}</text>
+            <text class="bind-device-link ui-interactive" bindtap="onDeviceEntryTap" aria-role="button" hover-class="ui-pressed" hover-start-time="0" hover-stay-time="90" hover-stop-propagation="{{true}}">{{i18n.t(hasBoundDevices ? "切换设备" : "绑定设备", locale)}}</text>
           </view>
           <view class="time-rule-hint">
             <text class="time-rule-icon">{{i18n.t("时", locale)}}</text>
@@ -96,17 +96,9 @@
         <view class="card vital-summary-card">
           <view class="section-title record-section-heading">
             <text>{{i18n.t("今日其它体征", locale)}}</text>
-            <text class="bind-device-link ui-interactive" bindtap="onAddDevice" aria-role="button" hover-class="ui-pressed" hover-start-time="0" hover-stay-time="90" hover-stop-propagation="{{true}}">{{i18n.t("绑定设备", locale)}}</text>
+            <text class="bind-device-link ui-interactive" bindtap="onDeviceEntryTap" aria-role="button" hover-class="ui-pressed" hover-start-time="0" hover-stay-time="90" hover-stop-propagation="{{true}}">{{i18n.t(hasBoundDevices ? "切换设备" : "绑定设备", locale)}}</text>
           </view>
           <scroll-view wx:if="{{vitalDeviceOptions.length}}" scroll-x class="vital-device-tabs" enhanced show-scrollbar="{{false}}">
-            <view
-              class="vital-device-tab {{!vitalSelectedDeviceId ? 'on' : ''}} ui-interactive"
-              data-id=""
-              bindtap="onVitalDeviceTap"
-              hover-class="ui-pressed"
-              hover-start-time="0"
-              hover-stay-time="90"
-              hover-stop-propagation="{{true}}">{{i18n.t("主源汇览", locale)}}</view>
             <view
               wx:for="{{vitalDeviceOptions}}"
               wx:key="deviceId"
@@ -124,16 +116,38 @@
             <button class="btn-ghost btn-sm vital-retry ui-interactive" bindtap="onRetryVitals" hover-class="ui-pressed" hover-start-time="0" hover-stay-time="90" hover-stop-propagation="{{true}}">{{i18n.t("重新加载", locale)}}</button>
           </view>
           <view wx:elif="{{!vitalMetrics.length}}" class="vital-empty">{{i18n.t(vitalSelectedDeviceId ? "该设备当日暂无体征数据。" : "暂无血压、心率、血氧、体重或睡眠数据。完成设备云授权后可自动同步。", locale)}}</view>
-          <view wx:else class="vital-metric-grid">
-            <view wx:for="{{vitalMetrics}}" wx:key="metricType" class="vital-metric-card">
-              <text class="vital-metric-label">{{i18n.t((item.label), locale)}}</text>
-              <view class="vital-metric-value-row">
-                <text class="vital-metric-value">{{i18n.t((item.displayValue), locale)}}</text>
-                <text class="vital-metric-unit">{{i18n.t((item.unit), locale)}}</text>
+          <block wx:else>
+            <view class="vital-overview">
+              <view class="vital-overview-head">
+                <text class="vital-overview-title">{{i18n.t("今日概览", locale)}}</text>
+                <text class="vital-overview-note">{{i18n.t("参考区间仅供展示", locale)}}</text>
               </view>
-              <text class="vital-metric-source">{{i18n.t((item.sourceText), locale)}}</text>
+              <view class="vital-overview-grid">
+                <view wx:for="{{vitalMetrics}}" wx:key="metricType" class="vital-overview-row">
+                  <view class="vital-overview-meta">
+                    <text class="vital-overview-label">{{i18n.t((item.label), locale)}}</text>
+                    <text class="vital-overview-hint" wx:if="{{item.barHint}}">{{i18n.t((item.barHint), locale)}}</text>
+                  </view>
+                  <view class="vital-bar-track">
+                    <view class="vital-bar-fill is-{{item.barStatus}}" style="width: {{item.barPercent}}%;"></view>
+                  </view>
+                </view>
+              </view>
             </view>
-          </view>
+            <view class="vital-metric-grid">
+              <view wx:for="{{vitalMetrics}}" wx:key="metricType" class="vital-metric-card">
+                <text class="vital-metric-label">{{i18n.t((item.label), locale)}}</text>
+                <view class="vital-metric-value-row">
+                  <text class="vital-metric-value">{{i18n.t((item.displayValue), locale)}}</text>
+                  <text class="vital-metric-unit">{{i18n.t((item.unit), locale)}}</text>
+                </view>
+                <view class="vital-card-bar-track">
+                  <view class="vital-bar-fill is-{{item.barStatus}}" style="width: {{item.barPercent}}%;"></view>
+                </view>
+                <text class="vital-metric-source">{{i18n.t((item.sourceText), locale)}}</text>
+              </view>
+            </view>
+          </block>
         </view>
       </view>
     </swiper-item>
@@ -152,5 +166,31 @@
       <text class="stats-entry-description">{{i18n.t("回顾每日记录，查看血糖趋势", locale)}}</text>
     </view>
     <view class="stats-entry-arrow" aria-hidden="true"></view>
+  </view>
+
+  <view
+    wx:if="{{devicePickerVisible}}"
+    class="device-picker-mask"
+    bindtap="closeDevicePicker"
+    catchtouchmove="noop">
+    <view class="device-picker-panel" catchtap="noop" catchtouchmove="noop">
+      <view class="device-picker-head">
+        <text class="device-picker-title">{{i18n.t("切换设备", locale)}}</text>
+        <text class="device-picker-close ui-interactive" bindtap="closeDevicePicker" hover-class="ui-pressed" hover-start-time="0" hover-stay-time="90">{{i18n.t("关闭", locale)}}</text>
+      </view>
+      <text class="device-picker-hint">{{i18n.t("上下滑动，松手即选中", locale)}}</text>
+      <picker-view
+        class="device-picker-wheel"
+        value="{{devicePickerIndex}}"
+        indicator-style="height: 72rpx;"
+        bindchange="onDevicePickerChange">
+        <picker-view-column>
+          <view
+            wx:for="{{devicePickerOptions}}"
+            wx:key="deviceId"
+            class="device-picker-item">{{i18n.t((item.deviceName), locale)}}</view>
+        </picker-view-column>
+      </picker-view>
+    </view>
   </view>
 </view>
