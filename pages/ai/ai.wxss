@@ -5,8 +5,19 @@
   width: 100%;
   height: 220rpx;
 }
+/* 勿用 wx:if 拆掉 type=2d canvas，否则 swiper/提醒切换后常只剩空轴。 */
+.chart-canvas-parked {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  width: 100%;
+  height: 220rpx;
+  opacity: 0;
+  pointer-events: none;
+}
 
 .glucose-chart-card, .daily-record-card { margin:12rpx 20rpx; padding:20rpx; }
+.glucose-chart-card { position: relative; }
 .glucose-chart-card .section-title { margin-bottom:4rpx; }
 .daily-record-card .section-title { margin-bottom:10rpx; }
 .record-section-heading { flex-wrap:nowrap; }

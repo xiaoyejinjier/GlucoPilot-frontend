@@ -15,10 +15,14 @@
             <text>{{i18n.t("今日血糖曲线图", locale)}}</text>
             <text class="tag tag-ok">{{i18n.t("已记 " + (recordCount) + "/" + (glucoseTotalNodes), locale)}}</text>
           </view>
-          <view wx:if="{{noticeVisible || navigationGuideVisible || devicePickerVisible || recordPageIndex !== 0}}" class="chart-canvas"></view>
-          <canvas wx:else type="2d" id="glucoseChart" class="chart-canvas"
-            bindtouchstart="onChartTouchStart" bindtouchmove="onChartTouchMove"
-            bindtouchend="onChartTouchEnd" bindtouchcancel="onChartTouchCancel"></canvas>
+          <canvas
+            type="2d"
+            id="glucoseChart"
+            class="chart-canvas {{(noticeVisible || navigationGuideVisible || devicePickerVisible || recordPageIndex !== 0) ? 'chart-canvas-parked' : ''}}"
+            bindtouchstart="onChartTouchStart"
+            bindtouchmove="onChartTouchMove"
+            bindtouchend="onChartTouchEnd"
+            bindtouchcancel="onChartTouchCancel"></canvas>
           <view class="glucose-series-legend">
             <view class="glucose-series-item"><view class="glucose-series-line"></view><text>{{i18n.t("实测血糖", locale)}}</text></view>
             <view class="glucose-series-item"><view class="glucose-series-line predicted"></view><text>{{i18n.t("餐后预测 · 按推荐吃法", locale)}}</text></view>

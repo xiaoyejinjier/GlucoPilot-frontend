@@ -588,7 +588,7 @@ function pullDeviceCloud(opts) {
  */
 function fetchVitalsSummary(date, deviceId) {
   const query = { date }
-  if (deviceId != null && deviceId !== '') query.deviceId = Number(deviceId)
+  if (deviceId != null && deviceId !== '') query.deviceId = String(deviceId)
   return get('/vitals/summary', query, { auth: true }).then((data) => ({
     date: (data && data.date) || date,
     selectedDeviceId: (data && data.selectedDeviceId) || null,
@@ -606,7 +606,7 @@ function fetchVitalsSummary(date, deviceId) {
 function fetchVitalsDay(date, deviceCategory, deviceId) {
   const query = { date }
   if (deviceCategory) query.deviceCategory = deviceCategory
-  if (deviceId != null && deviceId !== '') query.deviceId = Number(deviceId)
+  if (deviceId != null && deviceId !== '') query.deviceId = String(deviceId)
   return get('/vitals/day', query, { auth: true }).then((data) => ({
     date: (data && data.date) || date,
     deviceCategory: (data && data.deviceCategory) || deviceCategory || null,
@@ -624,23 +624,28 @@ function fetchVitalsDay(date, deviceCategory, deviceId) {
 function createSimDeviceAndSync(provider) {
   const {
     buildRandomPayload,
-    providerLabel,
+    nextSimDeviceName,
     providerDeviceCategory,
     generateSimDeviceSn
   } = require('./device-sim-generator')
   const code = String(provider || '').toUpperCase()
   const deviceSn = generateSimDeviceSn(code)
-  const deviceName = providerLabel(code)
   const deviceCategory = providerDeviceCategory(code)
   const payload = buildRandomPayload(code)
-  return bindDevice({ deviceSn, provider: code, deviceName, deviceCategory }).then((device) =>
-    syncDeviceGlucose({ provider: code, deviceSn, payload }).then((syncResult) => ({
-      device,
-      syncResult,
-      deviceSn,
-      provider: code
-    }))
-  )
+  // 先拉已有设备，按同厂商模拟设备序号生成「模拟血糖仪1/2/3…」
+  return fetchMyDevices()
+    .then((devices) => {
+      const deviceName = nextSimDeviceName(code, devices)
+      return bindDevice({ deviceSn, provider: code, deviceName, deviceCategory })
+    })
+    .then((device) =>
+      syncDeviceGlucose({ provider: code, deviceSn, payload }).then((syncResult) => ({
+        device,
+        syncResult,
+        deviceSn,
+        provider: code
+      }))
+    )
 }
 
 /**
@@ -657,35 +662,26 @@ function syncMockGlucose(readings, deviceSn) {
 }
 
 function defaultMockReadings() {
-  const { recordedAtForNode } = require('./device-sim-generator')
-  const d = new Date()
-  const recordDate = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-  return [
-    {
-      recordDate,
-      nodeCode: 'before_breakfast',
-      value: 5.8,
-      unit: 'MMOL_L',
-      recordedAt: recordedAtForNode('before_breakfast', recordDate),
-      externalRecordId: `mock-bb-${recordDate}`
-    },
-    {
-      recordDate,
-      nodeCode: 'after_breakfast',
-      value: 7.6,
-      unit: 'MMOL_L',
-      recordedAt: recordedAtForNode('after_breakfast', recordDate),
-      externalRecordId: `mock-ab-${recordDate}`
-    },
-    {
-      recordDate,
-      nodeCode: 'before_lunch',
-      value: 6.1,
-      unit: 'MMOL_L',
-      recordedAt: recordedAtForNode('before_lunch', recordDate),
-      externalRecordId: `mock-bl-${recordDate}`
-    }
-  ]
+  const { recordedAtForNode, elapsedGlucoseNodes } = require('./device-sim-generator')
+  const now = new Date()
+  const recordDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+  const sampleValues = {
+    before_breakfast: 5.8,
+    after_breakfast: 7.6,
+    before_lunch: 6.1,
+    after_lunch: 7.2,
+    before_dinner: 5.9,
+    after_dinner: 7.8
+  }
+  // 只生成当前时间之前已到点的时段，避免模拟出「未来」血糖。
+  return elapsedGlucoseNodes(now).map((nodeCode) => ({
+    recordDate,
+    nodeCode,
+    value: sampleValues[nodeCode] != null ? sampleValues[nodeCode] : 6.0,
+    unit: 'MMOL_L',
+    recordedAt: recordedAtForNode(nodeCode, recordDate, now),
+    externalRecordId: `mock-${nodeCode}-${recordDate}`
+  }))
 }
 
 /** ---------- user / 设置 / 反馈 ---------- */
@@ -827,7 +823,8 @@ function fetchGlucoseSummary(params) {
  */
 function fetchGlucoseDeviceDay(date, deviceId) {
   const query = { date }
-  if (deviceId != null && deviceId !== '') query.deviceId = Number(deviceId)
+  // 设备 ID 为雪花 Long：勿 Number()，否则精度丢失导致查不到快照。
+  if (deviceId != null && deviceId !== '') query.deviceId = String(deviceId)
   return get('/glucose/device-day', query, { auth: true }).then((data) => ({
     date: (data && data.date) || date,
     selectedDeviceId: (data && data.selectedDeviceId) || null,

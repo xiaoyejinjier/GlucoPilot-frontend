@@ -152,7 +152,12 @@ Page({
     this._visible = true
     const app = getApp()
     if (typeof app.checkLogin === 'function' && !app.checkLogin()) { this._visible = false; return }
-    this.setData({ navigationGuideVisible: !!(app.getNavigationGuideToken && app.getNavigationGuideToken()) })
+    this.setData({
+      navigationGuideVisible: !!(app.getNavigationGuideToken && app.getNavigationGuideToken()),
+      // 每次进入先回到最新汇览数据源，避免上次选中空设备后曲线一直空白。
+      glucoseSelectedDeviceId: '',
+      devicePickerVisible: false
+    })
     if (typeof this.getTabBar === 'function' && this.getTabBar()) {
       this.getTabBar().setData({ selected: 0 })
       if (this.getTabBar().refreshGuide) this.getTabBar().refreshGuide()
@@ -168,13 +173,7 @@ Page({
 
   onReady() {
     if (this.getTabBar && this.getTabBar() && this.getTabBar().refreshGuide) this.getTabBar().refreshGuide()
-    if (this.data.recordPageIndex === 0) {
-      this.scheduleChartDraw(this.data.nodes)
-      // 首屏 swiper 布局稳定后再补画一次，避免只剩空坐标轴。
-      setTimeout(() => {
-        if (this._visible !== false) this.scheduleChartDraw(this.data.nodes)
-      }, 220)
-    }
+    if (this.data.recordPageIndex === 0) this.scheduleChartDraw(this.data.nodes)
   },
 
   onNavigationGuideComplete() {
@@ -286,8 +285,6 @@ Page({
     }
     let index = list.findIndex((device) => String(device.deviceId) === String(selectedDeviceId || ''))
     if (index < 0) index = 0
-    // 打开面板时卸下 canvas，避免原生层盖住右侧选择器；松手/变更后再切数据源。
-    this.cancelChartDraw()
     this.setData({
       devicePickerVisible: true,
       devicePickerMode: mode,
@@ -332,9 +329,7 @@ Page({
 
   closeDevicePicker() {
     if (!this.data.devicePickerVisible) return
-    this.setData({ devicePickerVisible: false }, () => {
-      if (this.data.recordPageIndex === 0) this.scheduleChartDraw(this.data.nodes)
-    })
+    this.setData({ devicePickerVisible: false })
   },
 
   onDevicePickerChange(e) {
@@ -429,19 +424,29 @@ Page({
         }
       }
       const row = glucoseByNode[n.id]
-      const value = row && row.glucoseValue != null ? row.glucoseValue : null
+      const raw = row && row.glucoseValue != null ? row.glucoseValue : null
+      const value = raw == null || raw === '' ? null : Number(raw)
       return {
         ...n,
         ...getNodeRecordWindow(n.id, now),
-        value,
+        value: Number.isFinite(value) ? value : null,
         predictionValue: null,
         recordedAt: row && row.recordedAt ? row.recordedAt : '',
         sourceType: 'DEVICE',
         remark: '',
-        status: getGlucoseStatus(value),
-        hasRecord: value != null && value !== ''
+        status: getGlucoseStatus(Number.isFinite(value) ? value : null),
+        hasRecord: Number.isFinite(value)
       }
     })
+    const measuredCount = nodes.filter((node) => !node.isMeal && hasMeasuredGlucose(node)).length
+    if (!measuredCount) {
+      // 选中设备但当日无 device_sync_sample 时，勿把曲线清空成空轴。
+      wx.showToast({ title: this.labelText('该设备今日暂无血糖快照'), icon: 'none' })
+      this.setData({ glucoseSelectedDeviceId: '', glucoseDeviceOptions: options }, () => {
+        this.syncTodayFromServerLatest()
+      })
+      return
+    }
     const selected = nodes.find((node) => node.id === this.data.selectedChartNodeId)
     const chartSelection = getChartPointDetails(selected)
     this.setData({
@@ -453,8 +458,7 @@ Page({
       timeRuleHint: getRecordWindowHint(now),
       glucoseDeviceOptions: options,
       glucoseSelectedDeviceId: deviceDay.selectedDeviceId ? String(deviceDay.selectedDeviceId) : (this.data.glucoseSelectedDeviceId || '')
-    })
-    this.scheduleChartDraw(nodes)
+    }, () => this.scheduleChartDraw(nodes))
   },
 
   onOpenStats() {
@@ -690,11 +694,8 @@ Page({
   },
 
   scheduleChartDraw(nodes, retryCount) {
-    if (this._visible === false
-      || this.data.noticeVisible
-      || this.data.navigationGuideVisible
-      || this.data.devicePickerVisible
-      || this.data.recordPageIndex !== 0) return
+    // canvas 已常驻挂载，提醒/切页/切换设备时仍可离屏绘制，不再因 wx:if 拆掉节点。
+    if (this._visible === false) return
     this._chartGeometry = null
     this._pendingChartNodes = nodes || this._pendingChartNodes || this.data.nodes || []
     this.cancelChartDraw()
@@ -707,7 +708,7 @@ Page({
         if (drawVersion !== this._chartDrawVersion) return
         this._chartDrawTimer = null
         this.drawChart(this._pendingChartNodes || this.data.nodes || [], drawVersion, attempt)
-      }, attempt === 0 ? 60 : 160)
+      }, attempt === 0 ? 80 : 200)
     })
   },
 
@@ -748,21 +749,12 @@ Page({
   },
 
   drawChart(nodes, drawVersion = this._chartDrawVersion, retryCount = 0) {
-    if (drawVersion !== this._chartDrawVersion
-      || this._visible === false
-      || this.data.noticeVisible
-      || this.data.navigationGuideVisible
-      || this.data.devicePickerVisible) return
+    if (drawVersion !== this._chartDrawVersion || this._visible === false) return
     const query = wx.createSelectorQuery().in(this)
     query.select('#glucoseChart').fields({ node: true, size: true }).exec(res => {
-      if (drawVersion !== this._chartDrawVersion
-        || this._visible === false
-        || this.data.noticeVisible
-        || this.data.navigationGuideVisible
-        || this.data.devicePickerVisible) return
+      if (drawVersion !== this._chartDrawVersion || this._visible === false) return
       if (!res[0] || !res[0].node || !res[0].width || !res[0].height) {
-        // swiper/提醒切换后 canvas 常未就绪，短延迟重试避免只剩空坐标轴。
-        if (retryCount < 4) this.scheduleChartDraw(nodes, retryCount + 1)
+        if (retryCount < 5) this.scheduleChartDraw(nodes, retryCount + 1)
         return
       }
       const canvas = res[0].node
@@ -772,6 +764,7 @@ Page({
       const height = res[0].height
       canvas.width = width * dpr
       canvas.height = height * dpr
+      ctx.setTransform(1, 0, 0, 1, 0, 0)
       ctx.scale(dpr, dpr)
 
       // 左侧为 Y 轴数值留空间，右侧避免最后一个中文标签被 Canvas 裁掉。
