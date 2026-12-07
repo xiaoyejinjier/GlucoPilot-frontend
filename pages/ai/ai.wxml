@@ -102,18 +102,6 @@
             <text>{{i18n.t("今日其它体征", locale)}}</text>
             <text class="bind-device-link ui-interactive" bindtap="onDeviceEntryTap" aria-role="button" hover-class="ui-pressed" hover-start-time="0" hover-stay-time="90" hover-stop-propagation="{{true}}">{{i18n.t(hasBoundDevices ? "切换设备" : "绑定设备", locale)}}</text>
           </view>
-          <scroll-view wx:if="{{vitalDeviceOptions.length}}" scroll-x class="vital-device-tabs" enhanced show-scrollbar="{{false}}">
-            <view
-              wx:for="{{vitalDeviceOptions}}"
-              wx:key="deviceId"
-              class="vital-device-tab {{vitalSelectedDeviceId === item.deviceId ? 'on' : ''}} ui-interactive"
-              data-id="{{item.deviceId}}"
-              bindtap="onVitalDeviceTap"
-              hover-class="ui-pressed"
-              hover-start-time="0"
-              hover-stay-time="90"
-              hover-stop-propagation="{{true}}">{{i18n.t((item.deviceName), locale)}}</view>
-          </scroll-view>
           <view wx:if="{{vitalLoading}}" class="vital-empty">{{i18n.t("正在加载体征…", locale)}}</view>
           <view wx:elif="{{vitalLoadFailed}}" class="vital-empty">
             <text>{{i18n.t("体征加载失败", locale)}}</text>

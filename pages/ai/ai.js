@@ -504,12 +504,6 @@ Page({
     return this.loadVitalSummary(true)
   },
 
-  onVitalDeviceTap(e) {
-    const deviceId = e.currentTarget.dataset.id == null ? '' : String(e.currentTarget.dataset.id)
-    if (deviceId === String(this.data.vitalSelectedDeviceId || '')) return
-    this.setData({ vitalSelectedDeviceId: deviceId }, () => this.loadVitalSummary(true))
-  },
-
   loadVitalSummary(force) {
     const token = getToken()
     if (!token) {

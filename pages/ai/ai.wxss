@@ -372,31 +372,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.vital-device-tabs {
-  display: flex;
-  flex-direction: row;
-  white-space: nowrap;
-  margin: 4rpx 0 12rpx;
-}
-.vital-device-tab {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  margin-right: 12rpx;
-  padding: 12rpx 22rpx;
-  border-radius: 999rpx;
-  background: #f6f8fa;
-  color: #59636e;
-  font-size: var(--fs-small);
-  font-weight: 600;
-  max-width: 280rpx;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.vital-device-tab.on {
-  background: var(--brand);
-  color: #fff;
-}
 .vital-empty {
   margin-top: 12rpx;
   padding: 28rpx 16rpx;
