@@ -465,3 +465,97 @@
 }
 /* 从血糖提醒进入时强调关联的实测时段。 */
 .day-row.reminder-focused{border-color:#81b4ef;background:#edf5ff;box-shadow:0 0 0 3rpx rgba(67,133,212,.12)}
+
+.device-category-tabs {
+  display: flex;
+  flex-direction: row;
+  white-space: nowrap;
+  margin: 8rpx 0 12rpx;
+}
+.device-category-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-right: 12rpx;
+  padding: 12rpx 22rpx;
+  border-radius: 999rpx;
+  background: #f6f8fa;
+  color: #59636e;
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+.device-category-tab.on {
+  background: var(--navy);
+  color: #fff;
+}
+.vital-device-tabs {
+  display: flex;
+  flex-direction: row;
+  white-space: nowrap;
+  margin: 0 0 16rpx;
+}
+.vital-device-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-right: 12rpx;
+  padding: 10rpx 20rpx;
+  border-radius: 999rpx;
+  background: #edf2f7;
+  color: #59636e;
+  font-size: var(--fs-small);
+  font-weight: 600;
+  max-width: 280rpx;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.vital-device-tab.on {
+  background: var(--brand);
+  color: #fff;
+}
+.vital-device-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
+}
+.vital-device-card {
+  padding: 20rpx;
+  border-radius: 16rpx;
+  background: #f6f8fa;
+}
+.vital-device-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+  margin-bottom: 12rpx;
+}
+.vital-device-name {
+  color: var(--ink);
+  font-size: var(--fs-body);
+  font-weight: 700;
+}
+.vital-device-category {
+  color: #818b98;
+  font-size: var(--fs-small);
+}
+.vital-field-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  padding: 8rpx 0;
+}
+.vital-field-label {
+  color: #59636e;
+  font-size: var(--fs-small);
+}
+.vital-field-value {
+  color: var(--ink);
+  font-size: var(--fs-body);
+  font-weight: 700;
+}
+.vital-field-empty {
+  color: #818b98;
+  font-size: var(--fs-small);
+}

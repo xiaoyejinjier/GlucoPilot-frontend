@@ -1,11 +1,54 @@
 const { GLUCOSE_NODES, getGlucoseStatus } = require('../../utils/constants')
 const { t } = require('../../utils/locales/en')
-const { fetchDayBoard, fetchDayMeals, fetchGlucoseRecords } = require('../../services/api')
+const { fetchDayBoard, fetchDayMeals, fetchGlucoseRecords, fetchVitalsSummary } = require('../../services/api')
+
+const VITAL_METRIC_LABELS = {
+  BP: '血压',
+  HR: '心率',
+  SPO2: '血氧',
+  WEIGHT: '体重',
+  SLEEP: '睡眠'
+}
+
+const DEVICE_CATEGORY_LABELS = {
+  CGM: '连续血糖',
+  BGM: '指尖血糖',
+  PUMP: '胰岛素泵',
+  PEN: '胰岛素笔',
+  BAND: '运动手环',
+  WATCH: '智能手表',
+  RING: '智能戒指',
+  HUB: '数据网关',
+  SCALE: '体脂秤',
+  BP: '血压计',
+  OXIMETER: '血氧仪',
+  OTHER: '其他'
+}
+
+function mapVitalMetric(item) {
+  const metricType = String((item && item.metricType) || '').toUpperCase()
+  const deviceName = (item && item.deviceName) || ''
+  const category = String((item && item.deviceCategory) || '').toUpperCase()
+  const categoryLabel = DEVICE_CATEGORY_LABELS[category] || ''
+  const sourceParts = [deviceName, categoryLabel].filter(Boolean)
+  return {
+    metricType,
+    label: VITAL_METRIC_LABELS[metricType] || metricType || '体征',
+    displayValue: (item && item.displayValue) != null && item.displayValue !== '' ? String(item.displayValue) : '--',
+    unit: (item && item.unit) || '',
+    recordedAt: (item && item.recordedAt) || '',
+    deviceId: (item && item.deviceId) || '',
+    deviceName,
+    deviceCategory: category,
+    sourceText: sourceParts.length ? ('来源 · ' + sourceParts.join(' · ')) : '来源 · 已同步设备'
+  }
+}
 const { getToken } = require('../../utils/request')
 const { getTodayKey, getRecords, replaceDayRecords } = require('../../utils/storage')
 const { applyDisplayToCurrentPage, getTheme, getDisplaySettings } = require('../../utils/display')
 const { getNodeRecordWindow, getRecordWindowHint } = require('../../utils/record-window')
-const { hasMeasuredGlucose, getChartPointDetails, getTouchPosition, findChartPoint } = require('../../utils/glucose-chart')
+const { hasMeasuredGlucose, getRecommendedPrediction, getChartPointDetails, drawPredictionSeries,
+  PREDICTION_COLOR, getTouchPosition, findChartPoint } = require('../../utils/glucose-chart')
 
 const HUNGER_LEVEL_TEXT = ['', '饱腹', '一般', '微饿']
 
@@ -31,7 +74,13 @@ Page({
     selectedChartNodeId: '',
     chartSelection: null,
     noticeVisible: false,
-    navigationGuideVisible: false
+    navigationGuideVisible: false,
+    recordPageIndex: 0,
+    vitalMetrics: [],
+    vitalDeviceOptions: [],
+    vitalSelectedDeviceId: '',
+    vitalLoading: false,
+    vitalLoadFailed: false
   },
 
   onShow() {
@@ -47,16 +96,19 @@ Page({
     // 先用本地缓存立即渲染，再用数据库中的当天记录校准页面。
     this.loadData()
     this.syncTodayFromServer()
+    if (this.data.recordPageIndex === 1) this.loadVitalSummary()
     this.startRecordWindowTimer()
   },
 
   onReady() {
     if (this.getTabBar && this.getTabBar() && this.getTabBar().refreshGuide) this.getTabBar().refreshGuide()
-    this.scheduleChartDraw(this.data.nodes)
+    if (this.data.recordPageIndex === 0) this.scheduleChartDraw(this.data.nodes)
   },
 
   onNavigationGuideComplete() {
-    this.setData({ navigationGuideVisible: false }, () => this.scheduleChartDraw(this.data.nodes))
+    this.setData({ navigationGuideVisible: false }, () => {
+      if (this.data.recordPageIndex === 0) this.scheduleChartDraw(this.data.nodes)
+    })
   },
 
   onHide() {
@@ -78,7 +130,7 @@ Page({
   },
 
   onResize() {
-    this.scheduleChartDraw(this.data.nodes)
+    if (this.data.recordPageIndex === 0) this.scheduleChartDraw(this.data.nodes)
   },
 
   onAddDevice() { wx.navigateTo({ url: '/pages/device-add/device-add' }) },
@@ -96,8 +148,86 @@ Page({
     this._chartTapVersion = (this._chartTapVersion || 0) + 1
     this.cancelChartDraw()
     this.setData({ noticeVisible: visible }, () => {
-      if (!visible && this._visible !== false) this.scheduleChartDraw(this.data.nodes)
+      if (!visible && this._visible !== false && this.data.recordPageIndex === 0) {
+        this.scheduleChartDraw(this.data.nodes)
+      }
     })
+  },
+
+  onRecordSwiperChange(e) {
+    const index = Number(e.detail && e.detail.current)
+    const recordPageIndex = Number.isFinite(index) ? index : 0
+    this._chartGeometry = null
+    this._chartTouch = null
+    this._chartTapVersion = (this._chartTapVersion || 0) + 1
+    this.cancelChartDraw()
+    this.setData({
+      recordPageIndex,
+      chartSelection: null,
+      selectedChartNodeId: ''
+    }, () => {
+      if (recordPageIndex === 1) {
+        this.loadVitalSummary()
+        return
+      }
+      if (this._visible !== false) this.scheduleChartDraw(this.data.nodes)
+    })
+  },
+
+  onRetryVitals() {
+    return this.loadVitalSummary(true)
+  },
+
+  onVitalDeviceTap(e) {
+    const deviceId = e.currentTarget.dataset.id == null ? '' : String(e.currentTarget.dataset.id)
+    if (deviceId === String(this.data.vitalSelectedDeviceId || '')) return
+    this.setData({ vitalSelectedDeviceId: deviceId }, () => this.loadVitalSummary(true))
+  },
+
+  loadVitalSummary(force) {
+    const token = getToken()
+    if (!token) {
+      this.setData({
+        vitalMetrics: [],
+        vitalDeviceOptions: [],
+        vitalSelectedDeviceId: '',
+        vitalLoading: false,
+        vitalLoadFailed: false
+      })
+      return Promise.resolve()
+    }
+    if (!force && this.data.vitalLoading) return Promise.resolve()
+    const recordDate = getTodayKey()
+    const selectedDeviceId = this.data.vitalSelectedDeviceId || ''
+    const syncVersion = (this._vitalSyncVersion || 0) + 1
+    this._vitalSyncVersion = syncVersion
+    this.setData({ vitalLoading: true, vitalLoadFailed: false })
+    return fetchVitalsSummary(recordDate, selectedDeviceId || undefined)
+      .then((payload) => {
+        if (syncVersion !== this._vitalSyncVersion || this._visible === false || getToken() !== token) return
+        const metrics = Array.isArray(payload.metrics) ? payload.metrics.map(mapVitalMetric) : []
+        const devices = (payload.devices || []).map((device) => {
+          const category = String(device.deviceCategory || '').toUpperCase()
+          return {
+            deviceId: String(device.deviceId || ''),
+            deviceName: device.deviceName || '未命名设备',
+            deviceCategory: category,
+            categoryLabel: DEVICE_CATEGORY_LABELS[category] || category || '设备'
+          }
+        })
+        this.setData({
+          vitalMetrics: metrics,
+          vitalDeviceOptions: devices,
+          vitalSelectedDeviceId: payload.selectedDeviceId ? String(payload.selectedDeviceId) : '',
+          vitalLoading: false,
+          vitalLoadFailed: false
+        })
+      })
+      .catch((err) => {
+        if (syncVersion !== this._vitalSyncVersion || this._visible === false) return
+        this.setData({ vitalMetrics: [], vitalLoading: false, vitalLoadFailed: true })
+        if (err && err.code !== 40100) console.warn('加载体征汇总失败', err)
+      })
   },
 
   syncTodayFromServer() {
@@ -154,6 +284,8 @@ Page({
               foods: meal.foodsText || '',
               carbs: meal.carbsG,
               hunger: HUNGER_LEVEL_TEXT[meal.hungerLevel] || '',
+              predictedGlucose: meal.predictNow,
+              suggestedGlucose: meal.predictSuggest,
               supplement: meal.supplementText || '',
               imageUrl: meal.mediaUrl || ''
             }
@@ -186,12 +318,13 @@ Page({
     const now = new Date()
     const nodes = GLUCOSE_NODES.map(n => {
       const rec = records[n.id]
-      // 正餐计入九时段完成度，实测值单独绘制。
+      // 正餐计入九时段完成度，推荐预测与实测值仍分别绘制。
       const value = !n.isMeal && rec && rec.value != null ? rec.value : null
       return {
         ...n,
         ...getNodeRecordWindow(n.id, now),
         value,
+        predictionValue: n.isMeal && rec ? rec.suggestedGlucose : null,
         recordedAt: rec ? rec.recordedAt || '' : '',
         sourceType: rec ? rec.sourceType : undefined,
         remark: rec ? rec.remark || '' : '',
@@ -214,7 +347,10 @@ Page({
   },
 
   scheduleChartDraw(nodes) {
-    if (this._visible === false || this.data.noticeVisible || this.data.navigationGuideVisible) return
+    if (this._visible === false
+      || this.data.noticeVisible
+      || this.data.navigationGuideVisible
+      || this.data.recordPageIndex !== 0) return
     this._chartGeometry = null
     this._pendingChartNodes = nodes || []
     this.cancelChartDraw()
@@ -300,11 +436,13 @@ Page({
       ctx.stroke()
 
       const measuredNodes = nodes.filter((node) => !node.isMeal)
+      const mealNodes = nodes.filter((node) => getRecommendedPrediction(node) != null)
       const count = measuredNodes.length || 6
       const stepX = count > 1 ? chartW / (count - 1) : 0
       const glucoseValues = nodes
         .filter(hasMeasuredGlucose)
         .map((node) => Number(node.value))
+        .concat(mealNodes.map(getRecommendedPrediction))
       const smallestValue = glucoseValues.length ? Math.min(...glucoseValues) : 3
       const largestValue = glucoseValues.length ? Math.max(...glucoseValues) : 12
       const minY = smallestValue < 3 ? 0 : 3
@@ -336,7 +474,7 @@ Page({
         ctx.fillText(String(val), padding.left - 6, y)
       })
 
-      // 六个实测横轴
+      // 六个实测横轴；正餐预测位于对应的餐后位置。
       const allPoints = measuredNodes.map((n, i) => {
         const x = padding.left + i * stepX
         const numericValue = Number(n.value)
@@ -348,7 +486,20 @@ Page({
         return { x, y, has, nodeId: n.id, isMeal: n.isMeal,
           value: has ? numericValue : null, status: n.status, short: n.short }
       })
-      this._chartGeometry = { width, height, points: allPoints }
+      const predictionPoints = mealNodes.map((node) => {
+        const target = allPoints.find((point) => point.nodeId === 'after_' + node.id)
+        if (!target) return null
+        const value = getRecommendedPrediction(node)
+        return { x: target.x, y: padding.top + chartH - ((value - minY) / (maxY - minY)) * chartH,
+          has: true, nodeId: node.id, value, isPrediction: true }
+      }).filter(Boolean)
+      this._chartGeometry = { width, height, points: allPoints, predictionPoints }
+      // 六时段连续参考线：餐前实测与餐后推荐预测交替，包含两处跨餐连接。
+      const referencePoints = predictionPoints.length ? allPoints.map((point) => {
+        if (point.nodeId.startsWith('before_')) return point.has ? point : null
+        return predictionPoints.find((prediction) => prediction.x === point.x) || null
+      }).filter(Boolean) : []
+      drawPredictionSeries(ctx, predictionPoints, [referencePoints])
 
       // 折线只连接有值点
       const valued = allPoints.filter(p => p.has)
@@ -372,7 +523,8 @@ Page({
           ctx.arc(p.x, p.y, 4.5, 0, Math.PI * 2)
           ctx.fill()
         } else {
-          // 缺测位置使用灰色占位
+          // 缺测位置使用灰色占位，预测值不会被当成实测。
+          if (predictionPoints.some((point) => point.x === p.x)) return
           ctx.strokeStyle = '#c8c8c8'
           ctx.lineWidth = 2
           ctx.beginPath()
@@ -381,9 +533,9 @@ Page({
         }
       })
 
-      const selected = valued.find((point) => point.nodeId === this.data.selectedChartNodeId)
+      const selected = valued.concat(predictionPoints).find((point) => point.nodeId === this.data.selectedChartNodeId)
       if (selected) {
-        ctx.strokeStyle = colors[selected.status] || brand
+        ctx.strokeStyle = selected.isPrediction ? PREDICTION_COLOR : colors[selected.status] || brand
         ctx.lineWidth = 2
         ctx.beginPath()
         ctx.arc(selected.x, selected.y, 8, 0, Math.PI * 2)
@@ -438,7 +590,8 @@ Page({
 
   selectChartPoint(position, geometry) {
     if (geometry !== this._chartGeometry || this._visible === false || !position) return
-    const point = findChartPoint(geometry.points.filter((p) => p.has), position)
+    // 重合时优先选实测，预测也能查看明确标注的推荐依据。
+    const point = findChartPoint((geometry.predictionPoints || []).concat(geometry.points.filter((p) => p.has)), position)
       || findChartPoint(geometry.points, position)
     if (!point || !point.has) {
       this.onCloseChartDetails()

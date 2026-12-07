@@ -1,84 +1,149 @@
 <wxs module="i18n" src="/utils/i18n.wxs" />
 <view class="page record-page" style="{{displayStyle}}">
   <glucose-alert-reminder nodes="{{nodes}}" social-counts="{{informationCounts}}" bind:visibilitychange="onReminderVisibilityChange"></glucose-alert-reminder>
-  <view class="card glucose-chart-card">
-    <view class="section-title">
-      <text>{{i18n.t("今日血糖曲线图", locale)}}</text>
-      <text class="tag tag-ok">{{i18n.t("已记 " + (recordCount) + "/" + (glucoseTotalNodes), locale)}}</text>
-    </view>
-    <view wx:if="{{noticeVisible || navigationGuideVisible}}" class="chart-canvas"></view>
-    <canvas wx:else type="2d" id="glucoseChart" class="chart-canvas"
-      bindtouchstart="onChartTouchStart" bindtouchmove="onChartTouchMove"
-      bindtouchend="onChartTouchEnd" bindtouchcancel="onChartTouchCancel"></canvas>
-    <view class="glucose-series-legend">
-      <view class="glucose-series-item"><view class="glucose-series-line"></view><text>{{i18n.t("实测血糖", locale)}}</text></view>
-    </view>
-    <view wx:if="{{chartSelection}}" class="chart-details {{chartSelection.status}}">
-      <view class="chart-details-heading">
-        <text class="chart-details-name">{{i18n.t((chartSelection.nodeName), locale)}}</text>
-        <text class="chart-details-close ui-interactive" bindtap="onCloseChartDetails" hover-class="ui-pressed" hover-start-time="0" hover-stay-time="90" hover-stop-propagation="{{true}}">{{i18n.t("收起", locale)}}</text>
+
+  <swiper
+    class="record-swiper"
+    current="{{recordPageIndex}}"
+    bindchange="onRecordSwiperChange"
+    duration="280"
+    easing-function="easeOutCubic">
+    <swiper-item>
+      <view class="record-pane">
+        <view class="card glucose-chart-card">
+          <view class="section-title">
+            <text>{{i18n.t("今日血糖曲线图", locale)}}</text>
+            <text class="tag tag-ok">{{i18n.t("已记 " + (recordCount) + "/" + (glucoseTotalNodes), locale)}}</text>
+          </view>
+          <view wx:if="{{noticeVisible || navigationGuideVisible || recordPageIndex !== 0}}" class="chart-canvas"></view>
+          <canvas wx:else type="2d" id="glucoseChart" class="chart-canvas"
+            bindtouchstart="onChartTouchStart" bindtouchmove="onChartTouchMove"
+            bindtouchend="onChartTouchEnd" bindtouchcancel="onChartTouchCancel"></canvas>
+          <view class="glucose-series-legend">
+            <view class="glucose-series-item"><view class="glucose-series-line"></view><text>{{i18n.t("实测血糖", locale)}}</text></view>
+            <view class="glucose-series-item"><view class="glucose-series-line predicted"></view><text>{{i18n.t("餐后预测 · 按推荐吃法", locale)}}</text></view>
+          </view>
+          <view wx:if="{{chartSelection}}" class="chart-details {{chartSelection.status}}">
+            <view class="chart-details-heading">
+              <text class="chart-details-name">{{i18n.t((chartSelection.nodeName), locale)}}</text>
+              <text class="chart-details-close ui-interactive" bindtap="onCloseChartDetails" hover-class="ui-pressed" hover-start-time="0" hover-stay-time="90" hover-stop-propagation="{{true}}">{{i18n.t("收起", locale)}}</text>
+            </view>
+            <view class="chart-details-value">
+              <text>{{i18n.t((chartSelection.value), locale)}}</text><text class="chart-details-unit">{{i18n.t(chartSelection.isPrediction ? "mmol/L · 餐后预测" : "mmol/L · 实测血糖", locale)}}</text>
+            </view>
+            <view wx:if="{{!chartSelection.isPrediction}}" class="chart-details-row"><text>{{i18n.t("记录时间", locale)}}</text><text>{{i18n.t((chartSelection.recordedAtText), locale)}}</text></view>
+            <view class="chart-details-row"><text>{{i18n.t(chartSelection.isPrediction ? "预测依据" : "记录来源", locale)}}</text><text>{{i18n.t((chartSelection.sourceText), locale)}}</text></view>
+            <view wx:if="{{chartSelection.remark}}" class="chart-details-row chart-details-remark"><text>{{i18n.t("备注", locale)}}</text><text>{{chartSelection.remark}}</text></view>
+          </view>
+        </view>
+        <view class="card daily-record-card">
+          <view class="section-title record-section-heading">
+            <text>{{i18n.t("今日九时段记录", locale)}}</text>
+            <text class="bind-device-link ui-interactive" bindtap="onAddDevice" aria-role="button" hover-class="ui-pressed" hover-start-time="0" hover-stay-time="90" hover-stop-propagation="{{true}}">{{i18n.t("绑定设备", locale)}}</text>
+          </view>
+          <view class="time-rule-hint">
+            <text class="time-rule-icon">{{i18n.t("时", locale)}}</text>
+            <text>{{i18n.t((timeRuleHint), locale)}}</text>
+          </view>
+          <view class="nodes">
+            <view
+              wx:for="{{nodes}}"
+              wx:key="id"
+              class="node {{item.status}} {{item.isMeal ? 'meal' : ''}} {{item.hasRecord ? 'recorded' : ''}} {{item.locked ? 'locked' : ''}} ui-interactive"
+              data-id="{{item.id}}"
+              bindtap="onNodeTap"
+             hover-class="ui-pressed" hover-start-time="0" hover-stay-time="90" hover-stop-propagation="{{true}}">
+              <view class="node-dot"></view>
+              <text class="node-name">{{i18n.t((item.name), locale)}}</text>
+              <text wx:if="{{item.value != null}}" class="node-val">{{i18n.t((item.value), locale)}}</text>
+              <text wx:elif="{{item.hasRecord}}" class="node-recorded">{{i18n.t(item.isMeal && item.predictionValue != null ? "已存预测" : "已记录", locale)}}</text>
+              <text wx:else class="node-empty">{{i18n.t("未记录", locale)}}</text>
+              <text wx:if="{{item.isMeal}}" class="meal-tag">{{i18n.t("餐", locale)}}</text>
+              <text wx:if="{{item.locked}}" class="lock-tag">{{i18n.t("已截止", locale)}}</text>
+            </view>
+          </view>
+          <view class="status-legend">
+            <view class="status-legend-item">
+              <text class="status-legend-dot is-empty"></text>
+              <text>{{i18n.t("未记录", locale)}}</text>
+            </view>
+            <view class="status-legend-item">
+              <text class="status-legend-dot is-ok"></text>
+              <text>{{i18n.t("正常", locale)}}</text>
+            </view>
+            <view class="status-legend-item">
+              <text class="status-legend-dot is-warn"></text>
+              <text>{{i18n.t("偏高", locale)}}</text>
+            </view>
+            <view class="status-legend-item">
+              <text class="status-legend-dot is-danger"></text>
+              <text>{{i18n.t("异常", locale)}}</text>
+            </view>
+            <view class="status-legend-item meal-legend-item">
+              <text class="status-meal-badge">{{i18n.t("餐", locale)}}</text>
+              <text>{{i18n.t("正餐已保存", locale)}}</text>
+            </view>
+            <view class="status-legend-item">
+              <text class="status-lock-badge">{{i18n.t("止", locale)}}</text>
+              <text>{{i18n.t("时段截止", locale)}}</text>
+            </view>
+          </view>
+        </view>
       </view>
-      <view class="chart-details-value">
-        <text>{{i18n.t((chartSelection.value), locale)}}</text><text class="chart-details-unit">{{i18n.t("mmol/L · 实测血糖", locale)}}</text>
+    </swiper-item>
+    <swiper-item>
+      <view class="record-pane">
+        <view class="card vital-summary-card">
+          <view class="section-title record-section-heading">
+            <text>{{i18n.t("今日其它体征", locale)}}</text>
+            <text class="bind-device-link ui-interactive" bindtap="onAddDevice" aria-role="button" hover-class="ui-pressed" hover-start-time="0" hover-stay-time="90" hover-stop-propagation="{{true}}">{{i18n.t("绑定设备", locale)}}</text>
+          </view>
+          <scroll-view wx:if="{{vitalDeviceOptions.length}}" scroll-x class="vital-device-tabs" enhanced show-scrollbar="{{false}}">
+            <view
+              class="vital-device-tab {{!vitalSelectedDeviceId ? 'on' : ''}} ui-interactive"
+              data-id=""
+              bindtap="onVitalDeviceTap"
+              hover-class="ui-pressed"
+              hover-start-time="0"
+              hover-stay-time="90"
+              hover-stop-propagation="{{true}}">{{i18n.t("主源汇览", locale)}}</view>
+            <view
+              wx:for="{{vitalDeviceOptions}}"
+              wx:key="deviceId"
+              class="vital-device-tab {{vitalSelectedDeviceId === item.deviceId ? 'on' : ''}} ui-interactive"
+              data-id="{{item.deviceId}}"
+              bindtap="onVitalDeviceTap"
+              hover-class="ui-pressed"
+              hover-start-time="0"
+              hover-stay-time="90"
+              hover-stop-propagation="{{true}}">{{i18n.t((item.deviceName), locale)}}</view>
+          </scroll-view>
+          <view wx:if="{{vitalLoading}}" class="vital-empty">{{i18n.t("正在加载体征…", locale)}}</view>
+          <view wx:elif="{{vitalLoadFailed}}" class="vital-empty">
+            <text>{{i18n.t("体征加载失败", locale)}}</text>
+            <button class="btn-ghost btn-sm vital-retry ui-interactive" bindtap="onRetryVitals" hover-class="ui-pressed" hover-start-time="0" hover-stay-time="90" hover-stop-propagation="{{true}}">{{i18n.t("重新加载", locale)}}</button>
+          </view>
+          <view wx:elif="{{!vitalMetrics.length}}" class="vital-empty">{{i18n.t(vitalSelectedDeviceId ? "该设备当日暂无体征数据。" : "暂无血压、心率、血氧、体重或睡眠数据。完成设备云授权后可自动同步。", locale)}}</view>
+          <view wx:else class="vital-metric-grid">
+            <view wx:for="{{vitalMetrics}}" wx:key="metricType" class="vital-metric-card">
+              <text class="vital-metric-label">{{i18n.t((item.label), locale)}}</text>
+              <view class="vital-metric-value-row">
+                <text class="vital-metric-value">{{i18n.t((item.displayValue), locale)}}</text>
+                <text class="vital-metric-unit">{{i18n.t((item.unit), locale)}}</text>
+              </view>
+              <text class="vital-metric-source">{{i18n.t((item.sourceText), locale)}}</text>
+            </view>
+          </view>
+        </view>
       </view>
-      <view class="chart-details-row"><text>{{i18n.t("记录时间", locale)}}</text><text>{{i18n.t((chartSelection.recordedAtText), locale)}}</text></view>
-      <view class="chart-details-row"><text>{{i18n.t("记录来源", locale)}}</text><text>{{i18n.t((chartSelection.sourceText), locale)}}</text></view>
-      <view wx:if="{{chartSelection.remark}}" class="chart-details-row chart-details-remark"><text>{{i18n.t("备注", locale)}}</text><text>{{chartSelection.remark}}</text></view>
-    </view>
+    </swiper-item>
+  </swiper>
+
+  <view class="record-page-dots" aria-hidden="true">
+    <view class="record-page-dot {{recordPageIndex === 0 ? 'on' : ''}}"></view>
+    <view class="record-page-dot {{recordPageIndex === 1 ? 'on' : ''}}"></view>
   </view>
-  <view class="card daily-record-card">
-    <view class="section-title record-section-heading">
-      <text>{{i18n.t("今日九时段记录", locale)}}</text>
-      <text class="bind-device-link ui-interactive" bindtap="onAddDevice" aria-role="button" hover-class="ui-pressed" hover-start-time="0" hover-stay-time="90" hover-stop-propagation="{{true}}">{{i18n.t("绑定设备", locale)}}</text>
-    </view>
-    <view class="time-rule-hint">
-      <text class="time-rule-icon">{{i18n.t("时", locale)}}</text>
-      <text>{{i18n.t((timeRuleHint), locale)}}</text>
-    </view>
-    <view class="nodes">
-      <view
-        wx:for="{{nodes}}"
-        wx:key="id"
-        class="node {{item.status}} {{item.isMeal ? 'meal' : ''}} {{item.hasRecord ? 'recorded' : ''}} {{item.locked ? 'locked' : ''}} ui-interactive"
-        data-id="{{item.id}}"
-        bindtap="onNodeTap"
-       hover-class="ui-pressed" hover-start-time="0" hover-stay-time="90" hover-stop-propagation="{{true}}">
-        <view class="node-dot"></view>
-        <text class="node-name">{{i18n.t((item.name), locale)}}</text>
-        <text wx:if="{{item.value != null}}" class="node-val">{{i18n.t((item.value), locale)}}</text>
-        <text wx:elif="{{item.hasRecord}}" class="node-recorded">{{i18n.t("已记录", locale)}}</text>
-        <text wx:else class="node-empty">{{i18n.t("未记录", locale)}}</text>
-        <text wx:if="{{item.isMeal}}" class="meal-tag">{{i18n.t("餐", locale)}}</text>
-        <text wx:if="{{item.locked}}" class="lock-tag">{{i18n.t("已截止", locale)}}</text>
-      </view>
-    </view>
-    <view class="status-legend">
-      <view class="status-legend-item">
-        <text class="status-legend-dot is-empty"></text>
-        <text>{{i18n.t("未记录", locale)}}</text>
-      </view>
-      <view class="status-legend-item">
-        <text class="status-legend-dot is-ok"></text>
-        <text>{{i18n.t("正常", locale)}}</text>
-      </view>
-      <view class="status-legend-item">
-        <text class="status-legend-dot is-warn"></text>
-        <text>{{i18n.t("偏高", locale)}}</text>
-      </view>
-      <view class="status-legend-item">
-        <text class="status-legend-dot is-danger"></text>
-        <text>{{i18n.t("异常", locale)}}</text>
-      </view>
-      <view class="status-legend-item meal-legend-item">
-        <text class="status-meal-badge">{{i18n.t("餐", locale)}}</text>
-        <text>{{i18n.t("正餐已保存", locale)}}</text>
-      </view>
-      <view class="status-legend-item">
-        <text class="status-lock-badge">{{i18n.t("止", locale)}}</text>
-        <text>{{i18n.t("时段截止", locale)}}</text>
-      </view>
-    </view>
-  </view>
+
   <view class="stats-entry" bindtap="onOpenStats" hover-class="stats-entry-pressed"
     aria-role="button" aria-label="{{i18n.t('查看数据统计和血糖趋势', locale)}}">
     <view class="stats-entry-icon"><app-icon name="stats" size="lg" color="#ffffff"></app-icon></view>

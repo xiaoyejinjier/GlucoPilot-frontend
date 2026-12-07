@@ -1,4 +1,10 @@
-# 拆仓工作记录
+﻿# 拆仓工作记录
+
+## 2026-12-07 多体征记录页与统计设备切换
+
+- 记录页左右滑：血糖九时段 / 其它体征；`disableScroll` 一屏左右滑，组件尺寸恢复原版（曲线 220rpx、节点 140rpx）。
+- 统计页设备类型 Tab + 血糖/体征按设备切换；对接 `/vitals/summary|day`、`/glucose/device-day`、summary `deviceId`。
+- 同步 `services/api.js` 与 device-cloud 相关页面；不覆盖远端独有钱包等 app.js 变更。
 
 ## 2026-12-07 健康档案末行与生日输入对齐
 

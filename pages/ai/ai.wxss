@@ -186,6 +186,8 @@
 .node.meal.recorded .node-dot { background:#47976d; }
 .node.meal.recorded .node-recorded, .meal-legend-item { color:#397957; }
 .node.meal.recorded .meal-tag, .status-meal-badge { color:#397957; background:#e6f2eb; }
+.chart-details.prediction { background:#f2f8f4; border-color:#a9cfb9; }
+.chart-details.prediction .chart-details-name, .chart-details.prediction .chart-details-value { color:#397957; }
 
 .status-legend {
   display: flex;
@@ -258,7 +260,118 @@
   font-weight: 700;
   line-height: 1;
 }
-.record-page { padding-bottom:calc(var(--tab-bar-h) + env(safe-area-inset-bottom) + 172rpx); }
+.record-page {
+  height: 100vh;
+  overflow: hidden;
+  box-sizing: border-box;
+  padding-bottom: calc(var(--tab-bar-h) + env(safe-area-inset-bottom) + 172rpx);
+}
+.record-swiper {
+  height: calc(100vh - var(--tab-bar-h) - env(safe-area-inset-bottom) - 204rpx);
+  width: 100%;
+}
+.record-pane {
+  height: 100%;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+.record-page-dots {
+  display: flex;
+  justify-content: center;
+  gap: 12rpx;
+  margin: 8rpx 0 0;
+}
+.record-page-dot {
+  width: 12rpx;
+  height: 12rpx;
+  border-radius: 50%;
+  background: #d0d7de;
+}
+.record-page-dot.on {
+  background: var(--brand);
+}
+.vital-summary-card {
+  margin: 12rpx 20rpx;
+  padding: 20rpx;
+  box-sizing: border-box;
+}
+.vital-device-tabs {
+  display: flex;
+  flex-direction: row;
+  white-space: nowrap;
+  margin: 4rpx 0 12rpx;
+}
+.vital-device-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-right: 12rpx;
+  padding: 12rpx 22rpx;
+  border-radius: 999rpx;
+  background: #f6f8fa;
+  color: #59636e;
+  font-size: var(--fs-small);
+  font-weight: 600;
+  max-width: 280rpx;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.vital-device-tab.on {
+  background: var(--brand);
+  color: #fff;
+}
+.vital-empty {
+  margin-top: 12rpx;
+  padding: 28rpx 16rpx;
+  border-radius: 16rpx;
+  background: #f6f8fa;
+  color: #59636e;
+  font-size: var(--fs-small);
+  line-height: 1.6;
+  text-align: center;
+}
+.vital-retry { margin-top: 16rpx; }
+.vital-metric-grid {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 8rpx -8rpx 0;
+}
+.vital-metric-card {
+  width: calc(50% - 16rpx);
+  margin: 8rpx;
+  padding: 20rpx 18rpx;
+  border-radius: 18rpx;
+  background: #f6f8fa;
+  box-sizing: border-box;
+}
+.vital-metric-label {
+  display: block;
+  color: #59636e;
+  font-size: var(--fs-small);
+  margin-bottom: 10rpx;
+}
+.vital-metric-value-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8rpx;
+}
+.vital-metric-value {
+  color: var(--ink);
+  font-size: 44rpx;
+  font-weight: 800;
+  line-height: 1.1;
+}
+.vital-metric-unit {
+  color: #59636e;
+  font-size: var(--fs-small);
+}
+.vital-metric-source {
+  display: block;
+  margin-top: 12rpx;
+  color: #818b98;
+  font-size: 22rpx;
+  line-height: 1.4;
+}
 .stats-entry {
   position:fixed;
   left:20rpx;

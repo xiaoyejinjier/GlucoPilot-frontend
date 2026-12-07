@@ -38,7 +38,7 @@ Page({
   },
 
   onBack() {
-    wx.navigateBack({ fail: () => wx.redirectTo({ url: '/pages/devices/devices' }) })
+    wx.navigateBack({ fail: () => wx.switchTab({ url: '/pages/devices/devices' }) })
   },
 
   async loadAuthorizeUrl() {

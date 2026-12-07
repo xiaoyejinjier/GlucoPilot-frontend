@@ -103,32 +103,27 @@ function mapFood(f, categoryName) {
     carbs: f.carbsPer100g,
     cal: f.caloriesPer100g,
     gi: f.giValue,
-    giDemo: f.giDemoValue == null ? null : f.giDemoValue,
     imageUrl: f.imageUrl || '',
     image: getFoodImage(f.foodName, resolvedCategoryName, f.imageUrl)
   }
 }
 
 /** ---------- auth ---------- */
-// 冷静期登录拦截：后端不下发 Token，只返回一次性票据与脱敏信息。
-const RECOVER_CONFIRM_CODE = 40901
-
-function isRecoverConfirm(err) {
-  return !!err && err.code === RECOVER_CONFIRM_CODE && !!(err.body && err.body.data)
-}
-
-function confirmCancelRecovery(ticket) {
-  return post('/auth/cancel-recovery/sessions', { ticket }, { auth: false, timeout: 15000 }).then((data) => {
-    setToken(data.accessToken)
-    wx.setStorageSync('isLoggedIn', true)
-    return data
-  })
+// 登录响应可能带回"本次登录顺带撤销了注销申请"，暂存到全局供 goAfterLogin 弹提示。
+function rememberRecovered(data) {
+  try {
+    const app = typeof getApp === 'function' ? getApp() : null
+    if (app && app.globalData) {
+      app.globalData.recoveredFromCancellation = !!(data && data.recoveredFromCancellation)
+    }
+  } catch (_) { /* 非小程序环境（测试）忽略 */ }
 }
 
 function wechatLogin(code) {
   return post('/auth/wechat/sessions', { code }, { auth: false, timeout: 15000 }).then((data) => {
     setToken(data.accessToken)
     wx.setStorageSync('isLoggedIn', true)
+    rememberRecovered(data)
     return data
   })
 }
@@ -141,6 +136,7 @@ function phoneLogin(phone, smsCode) {
   return post('/auth/phone/sessions', { phone, smsCode }, { auth: false, timeout: 15000 }).then((data) => {
     setToken(data.accessToken)
     wx.setStorageSync('isLoggedIn', true)
+    rememberRecovered(data)
     return data
   })
 }
@@ -153,6 +149,7 @@ function emailLogin(email, emailCode) {
   return post('/auth/email/sessions', { email, emailCode }, { auth: false }).then((data) => {
     setToken(data.accessToken)
     wx.setStorageSync('isLoggedIn', true)
+    rememberRecovered(data)
     return data
   })
 }
@@ -443,13 +440,12 @@ function analyzeMealPhoto(payload, idempotencyKey) {
   })
 }
 
-function saveMealRecord(payload) {
-  return post('/meal-records', payload, { auth: true })
+function predictMealGlucose(payload) {
+  return post('/predictions/meal-glucose', payload, { auth: true })
 }
 
-/** 适食分析预览：纯计算不落库，用于编辑中的档位卡片。 */
-function previewMealSuitability(payload) {
-  return post('/meal-suitability/preview', payload, { auth: true })
+function saveMealRecord(payload) {
+  return post('/meal-records', payload, { auth: true })
 }
 
 function fetchDayMeals(recordDate) {
@@ -574,7 +570,7 @@ function revokeDeviceCloudAuth(deviceId) {
 }
 
 /**
- * 服务端云拉取（首期华为）。
+ * 服务端云拉取（首期华为；响应含血糖与体征计数）。
  * @param {{ deviceId?: string|number }} [opts]
  */
 function pullDeviceCloud(opts) {
@@ -583,6 +579,42 @@ function pullDeviceCloud(opts) {
     body.deviceId = Number(opts.deviceId)
   }
   return post('/devices/cloud-pull', body, { auth: true })
+}
+
+/**
+ * 记录页体征汇总。
+ * @param {string} date
+ * @param {string|number} [deviceId] 空=主源汇览
+ */
+function fetchVitalsSummary(date, deviceId) {
+  const query = { date }
+  if (deviceId != null && deviceId !== '') query.deviceId = Number(deviceId)
+  return get('/vitals/summary', query, { auth: true }).then((data) => ({
+    date: (data && data.date) || date,
+    selectedDeviceId: (data && data.selectedDeviceId) || null,
+    devices: Array.isArray(data && data.devices) ? data.devices : [],
+    metrics: Array.isArray(data && data.metrics) ? data.metrics : []
+  }))
+}
+
+/**
+ * 统计页按设备聚合当日体征。
+ * @param {string} date
+ * @param {string} [deviceCategory]
+ * @param {string|number} [deviceId]
+ */
+function fetchVitalsDay(date, deviceCategory, deviceId) {
+  const query = { date }
+  if (deviceCategory) query.deviceCategory = deviceCategory
+  if (deviceId != null && deviceId !== '') query.deviceId = Number(deviceId)
+  return get('/vitals/day', query, { auth: true }).then((data) => ({
+    date: (data && data.date) || date,
+    deviceCategory: (data && data.deviceCategory) || deviceCategory || null,
+    selectedDeviceId: (data && data.selectedDeviceId) || null,
+    deviceOptions: Array.isArray(data && data.deviceOptions) ? data.deviceOptions : [],
+    overview: (data && data.overview) || { deviceCount: 0, sampleCount: 0, metricKinds: 0 },
+    devices: Array.isArray(data && data.devices) ? data.devices : []
+  }))
 }
 
 /**
@@ -645,11 +677,6 @@ function saveHealthProfile(payload) {
   return put('/users/me/health-profile', payload, { auth: true })
 }
 
-/** 局部更新生日（个人信息页专用）：只传生日，避免全量 PUT 清空其他健康字段。 */
-function patchHealthProfile(payload) {
-  return patch('/users/me/health-profile', payload, { auth: true })
-}
-
 function updateSettings(payload) {
   return patch('/users/me/settings', payload, { auth: true })
 }
@@ -700,15 +727,8 @@ function fetchAppConfig(groups) {
   return get('/app-config', data, { auth: false, timeout: 10000 })
 }
 
-function fetchFeedbackTypes() {
-  return get('/feedbacks/types', null, { auth: true })
-}
-
-function submitFeedback(feedbackType, contentText, device) {
-  const payload = { feedbackType, contentText }
-  if (device && device.deviceId) payload.deviceId = String(device.deviceId)
-  if (device && device.deviceDescription) payload.deviceDescription = device.deviceDescription
-  return post('/feedbacks', payload, { auth: true })
+function submitFeedback(feedbackType, contentText) {
+  return post('/feedbacks', { feedbackType, contentText }, { auth: true })
 }
 
 function fetchFeedbacks(pageNum, pageSize) {
@@ -772,7 +792,26 @@ function fetchGlucoseSummary(params) {
   if (params && params.startDate) data.startDate = params.startDate
   if (params && params.endDate) data.endDate = params.endDate
   if (params && params.trendDays) data.trendDays = params.trendDays
+  if (params && params.deviceId != null && params.deviceId !== '') data.deviceId = Number(params.deviceId)
   return get('/glucose-records/summary', data, { auth: true }).then(mappers.mapSummary)
+}
+
+/**
+ * 统计页血糖按设备日明细。deviceId 空=最新汇览（glucose_record）。
+ * @param {string} date
+ * @param {string|number} [deviceId]
+ */
+function fetchGlucoseDeviceDay(date, deviceId) {
+  const query = { date }
+  if (deviceId != null && deviceId !== '') query.deviceId = Number(deviceId)
+  return get('/glucose/device-day', query, { auth: true }).then((data) => ({
+    date: (data && data.date) || date,
+    selectedDeviceId: (data && data.selectedDeviceId) || null,
+    source: (data && data.source) || 'LATEST',
+    deviceOptions: Array.isArray(data && data.deviceOptions) ? data.deviceOptions : [],
+    nodes: Array.isArray(data && data.nodes) ? data.nodes : [],
+    overview: (data && data.overview) || { completed: 0, avg: null }
+  }))
 }
 
 module.exports = {
@@ -795,8 +834,6 @@ module.exports = {
   phoneLogin,
   sendEmailCode,
   emailLogin,
-  confirmCancelRecovery,
-  isRecoverConfirm,
   logoutRemote,
   fetchBanners,
   fetchNews,
@@ -822,8 +859,8 @@ module.exports = {
   createOcrTask,
   fetchOcrTask,
   saveMealRecord,
-  previewMealSuitability,
   analyzeMealPhoto,
+  predictMealGlucose,
   fetchDayMeals,
   deleteMealRecord,
   fetchMyDevices,
@@ -836,13 +873,14 @@ module.exports = {
   fetchDeviceCloudAuth,
   revokeDeviceCloudAuth,
   pullDeviceCloud,
+  fetchVitalsSummary,
+  fetchVitalsDay,
   createSimDeviceAndSync,
   syncMockGlucose,
   defaultMockReadings,
   fetchMe,
   updateProfile,
   saveHealthProfile,
-  patchHealthProfile,
   updateSettings,
   agreeDisclaimer,
   bindPhone,
@@ -854,7 +892,6 @@ module.exports = {
   submitCancellation,
   fetchAppConfig,
   submitFeedback,
-  fetchFeedbackTypes,
   fetchFeedbacks,
   upsertGlucoseRecord,
   fetchGlucoseRecords,
@@ -864,6 +901,7 @@ module.exports = {
   fetchGlucoseNodes,
   fetchGlucoseAlertReplies,
   fetchGlucoseSummary,
+  fetchGlucoseDeviceDay,
   transcribeSpeech,
   mapNewsItem,
   mapBanner,

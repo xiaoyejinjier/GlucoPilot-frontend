@@ -20,6 +20,26 @@
   <!-- 血糖视图保留所选月份指标；日历视图按“月份 → 日期 → 明细”展示。 -->
   <view wx:if="{{activeView === 'glucose'}}" class="card">
       <view class="section-title">{{i18n.t((year) + "年" + (month) + "月指标", locale)}}</view>
+      <scroll-view wx:if="{{glucoseDeviceOptions.length}}" scroll-x class="vital-device-tabs" enhanced show-scrollbar="{{false}}">
+        <view
+          class="vital-device-tab {{!glucoseSelectedDeviceId ? 'on' : ''}} ui-interactive"
+          data-id=""
+          bindtap="onGlucoseDeviceTap"
+          hover-class="ui-pressed"
+          hover-start-time="0"
+          hover-stay-time="90"
+          hover-stop-propagation="{{true}}">{{i18n.t("最新汇览", locale)}}</view>
+        <view
+          wx:for="{{glucoseDeviceOptions}}"
+          wx:key="deviceId"
+          class="vital-device-tab {{glucoseSelectedDeviceId === item.deviceId ? 'on' : ''}} ui-interactive"
+          data-id="{{item.deviceId}}"
+          bindtap="onGlucoseDeviceTap"
+          hover-class="ui-pressed"
+          hover-start-time="0"
+          hover-stay-time="90"
+          hover-stop-propagation="{{true}}">{{i18n.t((item.deviceName), locale)}}</view>
+      </scroll-view>
       <view class="metric-row">
         <view class="metric-box">
           <text class="metric-val">{{i18n.t((monthRecordDays), locale)}}</text>
@@ -101,69 +121,171 @@
   </view>
 
   <view wx:if="{{activeView === 'calendar' && viewMode === 'day'}}" class="card day-details-card">
-      <view class="section-title">{{i18n.t("当日记录明细", locale)}}</view>
+      <view class="section-title">{{i18n.t("设备类型", locale)}}</view>
       <view class="day-detail-nav">
         <text class="month-btn ui-interactive" bindtap="onPrevDay" hover-class="ui-pressed" hover-start-time="0" hover-stay-time="90" hover-stop-propagation="{{true}}">‹</text>
         <text class="day-detail-date">{{i18n.t((year) + "年" + (month) + "月" + (selectedDay) + "日", locale)}}</text>
         <text class="month-btn ui-interactive" bindtap="onNextDay" hover-class="ui-pressed" hover-start-time="0" hover-stay-time="90" hover-stop-propagation="{{true}}">›</text>
       </view>
-      <view class="metric-row day-detail-metrics">
-        <view class="metric-box">
-          <text class="metric-val">{{i18n.t((dayLoading || dayLoadFailed ? '—' : dayCompleted + '/9'), locale)}}</text>
-          <text class="metric-label">{{i18n.t("完成时段", locale)}}</text>
+      <scroll-view scroll-x class="device-category-tabs" enhanced show-scrollbar="{{false}}">
+        <view
+          wx:for="{{deviceCategoryTabs}}"
+          wx:key="key"
+          class="device-category-tab {{deviceCategoryKey === item.key ? 'on' : ''}} ui-interactive"
+          data-key="{{item.key}}"
+          bindtap="onDeviceCategoryTap"
+          hover-class="ui-pressed"
+          hover-start-time="0"
+          hover-stay-time="90"
+          hover-stop-propagation="{{true}}">
+          {{i18n.t((item.label), locale)}}
         </view>
-        <view class="metric-box">
-          <text class="metric-val">{{i18n.t((dayGlucoseAvg), locale)}}</text>
-          <text class="metric-label">{{i18n.t("实测均糖", locale)}}</text>
-        </view>
-        <view class="metric-box">
-          <text class="metric-val">{{i18n.t((dayLoading || dayLoadFailed ? '—' : dayCompletion + '%'), locale)}}</text>
-          <text class="metric-label">{{i18n.t("完成率", locale)}}</text>
-        </view>
-      </view>
-      <view wx:if="{{dayLoading}}" class="empty-tip">{{i18n.t("正在加载当日记录…", locale)}}</view>
-      <view wx:elif="{{dayLoadFailed}}" class="empty-tip">
-        <text>{{i18n.t("当日记录加载失败", locale)}}</text>
-        <button class="btn-ghost btn-sm calendar-retry ui-interactive" bindtap="onRetryDay" hover-class="ui-pressed" hover-start-time="0" hover-stay-time="90" hover-stop-propagation="{{true}}">{{i18n.t("重新加载明细", locale)}}</button>
-      </view>
-      <view wx:else class="day-node-list">
-        <block wx:for="{{dayRecords}}" wx:key="id">
-        <view id="reminder-node-{{item.id}}" class="day-row day-row-{{item.kind}} {{item.recorded ? 'recorded' : 'missing'}} {{item.kind === 'meal' && item.recorded ? 'meal-clickable' : ''}} {{reminderNodeCode === item.id ? 'reminder-focused' : ''}} ui-interactive" data-id="{{item.id}}" bindtap="onMealDetailTap" hover-class="ui-pressed" hover-start-time="0" hover-stay-time="90" hover-stop-propagation="{{true}}">
-          <view class="day-name-wrap">
-            <text class="day-status-dot"></text>
-            <text class="day-name">{{i18n.t((item.name), locale)}}</text>
-            <text class="day-kind">{{i18n.t((item.kind === 'meal' ? '正餐' : '血糖'), locale)}}</text>
+      </scroll-view>
+      <scroll-view
+        wx:if="{{deviceCategoryKey !== 'GLUCOSE' && vitalDeviceOptions.length}}"
+        scroll-x
+        class="vital-device-tabs"
+        enhanced
+        show-scrollbar="{{false}}">
+        <view
+          class="vital-device-tab {{!vitalSelectedDeviceId ? 'on' : ''}} ui-interactive"
+          data-id=""
+          bindtap="onVitalDeviceTap"
+          hover-class="ui-pressed"
+          hover-start-time="0"
+          hover-stay-time="90"
+          hover-stop-propagation="{{true}}">{{i18n.t("全部设备", locale)}}</view>
+        <view
+          wx:for="{{vitalDeviceOptions}}"
+          wx:key="deviceId"
+          class="vital-device-tab {{vitalSelectedDeviceId === item.deviceId ? 'on' : ''}} ui-interactive"
+          data-id="{{item.deviceId}}"
+          bindtap="onVitalDeviceTap"
+          hover-class="ui-pressed"
+          hover-start-time="0"
+          hover-stay-time="90"
+          hover-stop-propagation="{{true}}">{{i18n.t((item.deviceName), locale)}}</view>
+      </scroll-view>
+
+      <block wx:if="{{deviceCategoryKey === 'GLUCOSE'}}">
+        <scroll-view wx:if="{{glucoseDeviceOptions.length}}" scroll-x class="vital-device-tabs" enhanced show-scrollbar="{{false}}">
+          <view
+            class="vital-device-tab {{!glucoseSelectedDeviceId ? 'on' : ''}} ui-interactive"
+            data-id=""
+            bindtap="onGlucoseDeviceTap"
+            hover-class="ui-pressed"
+            hover-start-time="0"
+            hover-stay-time="90"
+            hover-stop-propagation="{{true}}">{{i18n.t("最新汇览", locale)}}</view>
+          <view
+            wx:for="{{glucoseDeviceOptions}}"
+            wx:key="deviceId"
+            class="vital-device-tab {{glucoseSelectedDeviceId === item.deviceId ? 'on' : ''}} ui-interactive"
+            data-id="{{item.deviceId}}"
+            bindtap="onGlucoseDeviceTap"
+            hover-class="ui-pressed"
+            hover-start-time="0"
+            hover-stay-time="90"
+            hover-stop-propagation="{{true}}">{{i18n.t((item.deviceName), locale)}}</view>
+        </scroll-view>
+        <view wx:if="{{glucoseSelectedDeviceId}}" class="calendar-tip">{{i18n.t("当前按所选设备同步快照查看；主页九时段仍显示最新一次同步。", locale)}}</view>
+        <view class="metric-row day-detail-metrics">
+          <view class="metric-box">
+            <text class="metric-val">{{i18n.t((dayLoading || dayLoadFailed ? '—' : dayCompleted + '/9'), locale)}}</text>
+            <text class="metric-label">{{i18n.t("完成时段", locale)}}</text>
           </view>
-          <view class="day-value-wrap">
-            <text class="day-val">{{i18n.t((item.text), locale)}}</text>
-            <text wx:if="{{item.kind === 'meal' && item.recorded}}" class="meal-detail-toggle">{{i18n.t((expandedMealId === item.id ? '收起 ⌃' : '详情 ›'), locale)}}</text>
+          <view class="metric-box">
+            <text class="metric-val">{{i18n.t((dayGlucoseAvg), locale)}}</text>
+            <text class="metric-label">{{i18n.t("实测均糖", locale)}}</text>
+          </view>
+          <view class="metric-box">
+            <text class="metric-val">{{i18n.t((dayLoading || dayLoadFailed ? '—' : dayCompletion + '%'), locale)}}</text>
+            <text class="metric-label">{{i18n.t("完成率", locale)}}</text>
           </view>
         </view>
-        <view wx:if="{{expandedMealId === item.id && item.detail}}" class="meal-detail-panel">
-          <view class="meal-detail-heading">{{i18n.t((item.name) + "详情 · " + (item.detail.recordDate), locale)}}</view>
-          <text class="meal-detail-label">{{i18n.t("完整食物内容", locale)}}</text>
-          <text class="meal-detail-full-text">{{i18n.t((item.detail.foodsText), locale)}}</text>
-          <view wx:if="{{item.detail.items.length}}" class="meal-food-list">
-            <view wx:for="{{item.detail.items}}" wx:for-item="food" wx:key="key" class="meal-food-item">
-              <view class="meal-food-heading">
-                <text class="meal-food-name">{{i18n.t((food.name), locale)}}</text>
-                <text class="meal-food-weight">{{i18n.t("份量 " + (food.weightText), locale)}}</text>
-              </view>
-              <text class="meal-food-nutrients">{{i18n.t("碳水 " + (food.carbsText) + " · 热量 " + (food.caloriesText), locale)}}</text>
+        <view wx:if="{{dayLoading}}" class="empty-tip">{{i18n.t("正在加载当日记录…", locale)}}</view>
+        <view wx:elif="{{dayLoadFailed}}" class="empty-tip">
+          <text>{{i18n.t("当日记录加载失败", locale)}}</text>
+          <button class="btn-ghost btn-sm calendar-retry ui-interactive" bindtap="onRetryDay" hover-class="ui-pressed" hover-start-time="0" hover-stay-time="90" hover-stop-propagation="{{true}}">{{i18n.t("重新加载明细", locale)}}</button>
+        </view>
+        <view wx:else class="day-node-list">
+          <block wx:for="{{dayRecords}}" wx:key="id">
+          <view id="reminder-node-{{item.id}}" class="day-row day-row-{{item.kind}} {{item.recorded ? 'recorded' : 'missing'}} {{item.kind === 'meal' && item.recorded ? 'meal-clickable' : ''}} {{reminderNodeCode === item.id ? 'reminder-focused' : ''}} ui-interactive" data-id="{{item.id}}" bindtap="onMealDetailTap" hover-class="ui-pressed" hover-start-time="0" hover-stay-time="90" hover-stop-propagation="{{true}}">
+            <view class="day-name-wrap">
+              <text class="day-status-dot"></text>
+              <text class="day-name">{{i18n.t((item.name), locale)}}</text>
+              <text class="day-kind">{{i18n.t((item.kind === 'meal' ? '正餐' : '血糖'), locale)}}</text>
+            </view>
+            <view class="day-value-wrap">
+              <text class="day-val">{{i18n.t((item.text), locale)}}</text>
+              <text wx:if="{{item.kind === 'meal' && item.recorded}}" class="meal-detail-toggle">{{i18n.t((expandedMealId === item.id ? '收起 ⌃' : '详情 ›'), locale)}}</text>
             </view>
           </view>
-          <view class="meal-detail-meta">
-            <text>{{i18n.t("总碳水：" + (item.detail.carbsText), locale)}}</text>
-            <text>{{i18n.t("总热量：" + (item.detail.caloriesText), locale)}}</text>
-            <text>{{i18n.t("饱腹感：" + (item.detail.hungerText), locale)}}</text>
-            <text>{{i18n.t("记录时间：" + (item.detail.recordedAt), locale)}}</text>
+          <view wx:if="{{expandedMealId === item.id && item.detail}}" class="meal-detail-panel">
+            <view class="meal-detail-heading">{{i18n.t((item.name) + "详情 · " + (item.detail.recordDate), locale)}}</view>
+            <text class="meal-detail-label">{{i18n.t("完整食物内容", locale)}}</text>
+            <text class="meal-detail-full-text">{{i18n.t((item.detail.foodsText), locale)}}</text>
+            <view wx:if="{{item.detail.items.length}}" class="meal-food-list">
+              <view wx:for="{{item.detail.items}}" wx:for-item="food" wx:key="key" class="meal-food-item">
+                <view class="meal-food-heading">
+                  <text class="meal-food-name">{{i18n.t((food.name), locale)}}</text>
+                  <text class="meal-food-weight">{{i18n.t("份量 " + (food.weightText), locale)}}</text>
+                </view>
+                <text class="meal-food-nutrients">{{i18n.t("碳水 " + (food.carbsText) + " · 热量 " + (food.caloriesText), locale)}}</text>
+              </view>
+            </view>
+            <view class="meal-detail-meta">
+              <text>{{i18n.t("总碳水：" + (item.detail.carbsText), locale)}}</text>
+              <text>{{i18n.t("总热量：" + (item.detail.caloriesText), locale)}}</text>
+              <text>{{i18n.t("饱腹感：" + (item.detail.hungerText), locale)}}</text>
+              <text>{{i18n.t("记录时间：" + (item.detail.recordedAt), locale)}}</text>
+            </view>
+            <text class="meal-detail-label">{{i18n.t("补充 / 备注", locale)}}</text>
+            <text class="meal-detail-full-text">{{i18n.t((item.detail.supplementText), locale)}}</text>
+            <meal-photo wx:if="{{item.detail.mediaId}}" media-id="{{item.detail.mediaId}}"></meal-photo>
           </view>
-          <text class="meal-detail-label">{{i18n.t("补充 / 备注", locale)}}</text>
-          <text class="meal-detail-full-text">{{i18n.t((item.detail.supplementText), locale)}}</text>
-          <meal-photo wx:if="{{item.detail.mediaId}}" media-id="{{item.detail.mediaId}}"></meal-photo>
+          </block>
         </view>
-        </block>
-      </view>
+      </block>
+
+      <block wx:else>
+        <view class="metric-row day-detail-metrics">
+          <view class="metric-box">
+            <text class="metric-val">{{i18n.t((vitalLoading || vitalLoadFailed ? '—' : vitalOverview.deviceCount), locale)}}</text>
+            <text class="metric-label">{{i18n.t("设备数", locale)}}</text>
+          </view>
+          <view class="metric-box">
+            <text class="metric-val">{{i18n.t((vitalLoading || vitalLoadFailed ? '—' : vitalOverview.sampleCount), locale)}}</text>
+            <text class="metric-label">{{i18n.t("样本数", locale)}}</text>
+          </view>
+          <view class="metric-box">
+            <text class="metric-val">{{i18n.t((vitalLoading || vitalLoadFailed ? '—' : vitalOverview.metricKinds), locale)}}</text>
+            <text class="metric-label">{{i18n.t("指标种类", locale)}}</text>
+          </view>
+        </view>
+        <view wx:if="{{vitalLoading}}" class="empty-tip">{{i18n.t("正在加载体征…", locale)}}</view>
+        <view wx:elif="{{vitalLoadFailed}}" class="empty-tip">
+          <text>{{i18n.t("体征加载失败", locale)}}</text>
+          <button class="btn-ghost btn-sm calendar-retry ui-interactive" bindtap="onRetryVitals" hover-class="ui-pressed" hover-start-time="0" hover-stay-time="90" hover-stop-propagation="{{true}}">{{i18n.t("重新加载", locale)}}</button>
+        </view>
+        <view wx:elif="{{!vitalDevices.length}}" class="empty-tip">{{i18n.t("当日暂无该类型设备体征。可切换到「血糖」查看九时段，或去设备页完成云授权同步。", locale)}}</view>
+        <view wx:else class="vital-device-list">
+          <view wx:for="{{vitalDevices}}" wx:key="deviceId" class="vital-device-card">
+            <view class="vital-device-heading">
+              <text class="vital-device-name">{{i18n.t((item.deviceName || '未命名设备'), locale)}}</text>
+              <text class="vital-device-category">{{i18n.t((item.categoryLabel), locale)}}</text>
+            </view>
+            <view wx:if="{{item.fields.length}}" class="vital-field-list">
+              <view wx:for="{{item.fields}}" wx:for-item="field" wx:key="key" class="vital-field-row">
+                <text class="vital-field-label">{{i18n.t((field.label), locale)}}</text>
+                <text class="vital-field-value">{{i18n.t((field.value), locale)}}{{field.unit ? ' ' + field.unit : ''}}</text>
+              </view>
+            </view>
+            <view wx:else class="vital-field-empty">{{i18n.t("暂无字段", locale)}}</view>
+          </view>
+        </view>
+      </block>
+
       <view class="actions-row" style="margin-top: 20rpx;">
         <button class="btn-ghost btn-sm ui-interactive" bindtap="onGoAi" hover-class="ui-pressed" hover-start-time="0" hover-stay-time="90" hover-stop-propagation="{{true}}">{{i18n.t("去记录", locale)}}</button>
         <button class="btn-primary btn-sm ui-interactive" bindtap="onSwitchToGlucose" hover-class="ui-pressed" hover-start-time="0" hover-stay-time="90" hover-stop-propagation="{{true}}">{{i18n.t("血糖趋势", locale)}}</button>
@@ -196,7 +318,9 @@
       </block>
       <view class="glucose-series-legend">
         <view class="glucose-series-item"><view class="glucose-series-line"></view><text>{{i18n.t("实测日均值", locale)}}</text></view>
+        <view class="glucose-series-item"><view class="glucose-series-line predicted"></view><text>{{i18n.t("推荐吃法预测日均值", locale)}}</text></view>
       </view>
+      <view class="glucose-prediction-note">{{i18n.t("预测按当天已保存的三餐推荐值取平均；不足三餐按已有值计算，不计入实测统计。", locale)}}</view>
     </view>
 
     <view class="card">
