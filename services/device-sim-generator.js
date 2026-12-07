@@ -230,22 +230,96 @@ function clampMsToNow(ms, now) {
   return Math.min(ms, current.getTime() - randInt(1, 999))
 }
 
+function clampNumber(value, min, max) {
+  return Math.min(max, Math.max(min, value))
+}
+
+function roundTo(value, digits) {
+  const f = 10 ** (digits == null ? 1 : digits)
+  return Math.round(Number(value) * f) / f
+}
+
+/**
+ * 同一模拟设备一次生成共用的“人体画像”，避免跨天体重/体脂乱跳。
+ */
+function createSimPersonProfile() {
+  const weightBase = randFloat(58, 82, 1)
+  const heightM = randFloat(1.58, 1.82, 2)
+  return {
+    weightBase,
+    heightM,
+    bodyFatBase: randFloat(18, 30, 1),
+    systolicBase: randInt(112, 128),
+    diastolicBase: randInt(70, 82),
+    hrBase: randInt(62, 78),
+    spo2Base: randInt(96, 98),
+    glucoseBase: randFloat(5.2, 6.8, 1),
+    sleepTotalBase: randInt(390, 450)
+  }
+}
+
+function createSimPersonState(profile) {
+  const person = profile || createSimPersonProfile()
+  return {
+    profile: person,
+    weightKg: person.weightBase,
+    bodyFatPct: person.bodyFatBase,
+    systolic: person.systolicBase,
+    diastolic: person.diastolicBase
+  }
+}
+
+/** 按日推进：体重日间波动约 ±0.3kg，并钳在基准附近。 */
+function advanceSimPersonState(state) {
+  const person = state.profile
+  state.weightKg = roundTo(
+    clampNumber(state.weightKg + randFloat(-0.3, 0.3, 2), person.weightBase - 1.2, person.weightBase + 1.2),
+    1
+  )
+  state.bodyFatPct = roundTo(
+    clampNumber(state.bodyFatPct + randFloat(-0.2, 0.2, 2), person.bodyFatBase - 1.5, person.bodyFatBase + 1.5),
+    1
+  )
+  state.systolic = clampNumber(state.systolic + randInt(-3, 3), person.systolicBase - 8, person.systolicBase + 8)
+  state.diastolic = clampNumber(state.diastolic + randInt(-2, 2), person.diastolicBase - 6, person.diastolicBase + 6)
+  return state
+}
+
+function glucoseValueForNode(nodeCode, profile) {
+  const base = (profile && profile.glucoseBase) || 6.0
+  const offsets = {
+    before_breakfast: -0.4,
+    after_breakfast: 1.6,
+    before_lunch: -0.1,
+    after_lunch: 1.4,
+    before_dinner: 0.1,
+    after_dinner: 1.8
+  }
+  const offset = offsets[nodeCode] != null ? offsets[nodeCode] : 0
+  return roundTo(clampNumber(base + offset + randFloat(-0.5, 0.5, 2), 3.8, 11.5), 1)
+}
+
 /**
  * 当日多体征样本（与后端 HuaweiVitalAdapter / DeviceSyncFacade 的 vitals 数组格式一致）。
  * 时刻均不超过现在；未到点的指标跳过。
  * @param {string} [ymd]
  * @param {Date} [now]
+ * @param {object} [personState] 同设备跨天状态；缺省则临时生成单日画像
  */
-function buildVitalsRandom(ymd, now) {
+function buildVitalsRandom(ymd, now, personState) {
   const current = now || new Date()
   const day = ymd || todayYmd(current)
   const stamp = Date.now()
-  const sleepTotal = randInt(360, 480)
+  const state = personState || createSimPersonState()
+  const person = state.profile
+  const sleepTotal = clampNumber(person.sleepTotalBase + randInt(-40, 40), 330, 510)
   const sleepDeep = randInt(60, 120)
   const sleepRem = randInt(60, 100)
   const sleepLight = Math.max(30, sleepTotal - sleepDeep - sleepRem - randInt(20, 50))
   const sleepAwake = Math.max(10, sleepTotal - sleepDeep - sleepRem - sleepLight)
-  const weightKg = randFloat(55, 85, 1)
+  const weightKg = roundTo(state.weightKg, 1)
+  const bodyFatPct = roundTo(state.bodyFatPct, 1)
+  const bmi = roundTo(weightKg / (person.heightM * person.heightM), 1)
   const candidates = [
     {
       hour: 8,
@@ -253,8 +327,8 @@ function buildVitalsRandom(ymd, now) {
       row: {
         metricType: 'BP',
         externalId: `sim-vital-bp-${day}-${stamp}`,
-        systolic: randInt(110, 138),
-        diastolic: randInt(70, 88)
+        systolic: state.systolic,
+        diastolic: state.diastolic
       }
     },
     {
@@ -263,7 +337,7 @@ function buildVitalsRandom(ymd, now) {
       row: {
         metricType: 'HR',
         externalId: `sim-vital-hr-${day}-${stamp}`,
-        hrBpm: randInt(58, 92)
+        hrBpm: clampNumber(person.hrBase + randInt(-6, 10), 52, 95)
       }
     },
     {
@@ -272,7 +346,7 @@ function buildVitalsRandom(ymd, now) {
       row: {
         metricType: 'SPO2',
         externalId: `sim-vital-spo2-${day}-${stamp}`,
-        spo2Pct: randInt(95, 99)
+        spo2Pct: clampNumber(person.spo2Base + randInt(-1, 1), 94, 99)
       }
     },
     {
@@ -282,8 +356,8 @@ function buildVitalsRandom(ymd, now) {
         metricType: 'WEIGHT',
         externalId: `sim-vital-wt-${day}-${stamp}`,
         weightKg,
-        bmi: randFloat(20, 28, 1),
-        bodyFatPct: randFloat(18, 32, 1)
+        bmi,
+        bodyFatPct
       }
     },
     {
@@ -324,42 +398,45 @@ function pickDayNodes(dayDate, now, maxCount) {
     })
 }
 
-function buildMockRandomForDay(dayDate, now) {
+function buildMockRandomForDay(dayDate, now, personState) {
   const current = now || new Date()
   const recordDate = todayYmd(dayDate)
+  const state = personState || createSimPersonState()
   const nodes = pickDayNodes(dayDate, current, isSameLocalDay(dayDate, current) ? 4 : 6)
   return {
     readings: nodes.map((nodeCode, i) => ({
       recordDate,
       nodeCode,
-      value: randFloat(3.5, 12.0, 1),
+      value: glucoseValueForNode(nodeCode, state.profile),
       unit: 'MMOL_L',
       recordedAt: recordedAtForNode(nodeCode, recordDate, current),
       externalRecordId: `sim-mock-${recordDate}-${nodeCode}-${i}-${randInt(1000, 9999)}`
     })),
-    vitals: buildVitalsRandom(recordDate, current)
+    vitals: buildVitalsRandom(recordDate, current, state)
   }
 }
 
 function buildMockRandom(now, dayCount) {
   const current = now || new Date()
+  const personState = createSimPersonState()
   const readings = []
   const vitals = []
-  eachPastDay(dayCount || 1, current).forEach((dayDate) => {
-    const dayPayload = buildMockRandomForDay(dayDate, current)
+  eachPastDay(dayCount || 1, current).forEach((dayDate, index) => {
+    if (index > 0) advanceSimPersonState(personState)
+    const dayPayload = buildMockRandomForDay(dayDate, current, personState)
     readings.push.apply(readings, dayPayload.readings)
     vitals.push.apply(vitals, dayPayload.vitals)
   })
   if (!readings.length) {
-    const fallback = buildMockRandomForDay(current, current)
-    return fallback
+    return buildMockRandomForDay(current, current, personState)
   }
   return { readings, vitals }
 }
 
-function buildHuaweiRandomForDay(dayDate, now) {
+function buildHuaweiRandomForDay(dayDate, now, personState) {
   const current = now || new Date()
   const ymd = todayYmd(dayDate)
+  const state = personState || createSimPersonState()
   const eligibleMeasures = Object.keys(HUAWEI_MEASURE_TO_NODE)
     .map(Number)
     .filter((measureTime) => elapsedGlucoseNodesOnDay(dayDate, current).includes(HUAWEI_MEASURE_TO_NODE[measureTime]))
@@ -377,32 +454,39 @@ function buildHuaweiRandomForDay(dayDate, now) {
         startTime,
         originalDataCollectorId: `sim-hw-${ymd}-${randInt(10000, 99999)}`,
         value: [
-          { fieldName: 'level', floatValue: randFloat(3.5, 12.0, 1) },
+          { fieldName: 'level', floatValue: glucoseValueForNode(nodeCode, state.profile) },
           { fieldName: 'measure_time', integerValue: measureTime }
         ]
       }
     }),
-    vitals: buildVitalsRandom(ymd, current)
+    vitals: buildVitalsRandom(ymd, current, state)
   }
 }
 
 function buildHuaweiRandom(now, dayCount) {
   const current = now || new Date()
+  const personState = createSimPersonState()
   const samplePoints = []
   const vitals = []
-  eachPastDay(dayCount || 1, current).forEach((dayDate) => {
-    const dayPayload = buildHuaweiRandomForDay(dayDate, current)
+  eachPastDay(dayCount || 1, current).forEach((dayDate, index) => {
+    if (index > 0) advanceSimPersonState(personState)
+    const dayPayload = buildHuaweiRandomForDay(dayDate, current, personState)
     samplePoints.push.apply(samplePoints, dayPayload.samplePoints)
     vitals.push.apply(vitals, dayPayload.vitals)
   })
   if (!samplePoints.length) {
-    return buildHuaweiRandomForDay(current, current)
+    return buildHuaweiRandomForDay(current, current, personState)
   }
   return { samplePoints, vitals }
 }
 
-function buildNightscoutRandomForDay(dayDate, now, pointsPerDay) {
+function mmolToSgv(mmol) {
+  return Math.round(clampNumber(Number(mmol) * 18, 70, 220))
+}
+
+function buildNightscoutRandomForDay(dayDate, now, pointsPerDay, personState) {
   const current = now || new Date()
+  const state = personState || createSimPersonState()
   const dayEnd = isSameLocalDay(dayDate, current) ? current.getTime() : endOfLocalDay(dayDate).getTime()
   const dayStart = startOfLocalDay(dayDate).getTime() + 6 * 3600 * 1000
   const span = Math.max(60 * 1000, dayEnd - dayStart)
@@ -411,9 +495,10 @@ function buildNightscoutRandomForDay(dayDate, now, pointsPerDay) {
   for (let i = 0; i < count; i++) {
     const date = clampMsToNow(dayStart + Math.floor((span * (i + 1)) / (count + 1)), current)
     if (date > current.getTime()) continue
+    const nodeHint = MOCK_NODES[Math.min(MOCK_NODES.length - 1, Math.floor((i / count) * MOCK_NODES.length))]
     list.push({
       type: 'sgv',
-      sgv: randInt(70, 200),
+      sgv: mmolToSgv(glucoseValueForNode(nodeHint, state.profile)),
       date,
       dateString: new Date(date).toISOString(),
       _id: `sim-ns-${date}-${randInt(100, 999)}`
@@ -421,29 +506,32 @@ function buildNightscoutRandomForDay(dayDate, now, pointsPerDay) {
   }
   return {
     entries: list,
-    vitals: buildVitalsRandom(todayYmd(dayDate), current)
+    vitals: buildVitalsRandom(todayYmd(dayDate), current, state)
   }
 }
 
 function buildNightscoutRandom(now, dayCount) {
   const current = now || new Date()
+  const personState = createSimPersonState()
   const n = dayCount || 1
   const pointsPerDay = n >= 30 ? randInt(3, 4) : n >= 7 ? randInt(4, 6) : randInt(3, 6)
   const entries = []
   const vitals = []
-  eachPastDay(n, current).forEach((dayDate) => {
-    const dayPayload = buildNightscoutRandomForDay(dayDate, current, pointsPerDay)
+  eachPastDay(n, current).forEach((dayDate, index) => {
+    if (index > 0) advanceSimPersonState(personState)
+    const dayPayload = buildNightscoutRandomForDay(dayDate, current, pointsPerDay, personState)
     entries.push.apply(entries, dayPayload.entries)
     vitals.push.apply(vitals, dayPayload.vitals)
   })
   if (!entries.length) {
-    return buildNightscoutRandomForDay(current, current, 3)
+    return buildNightscoutRandomForDay(current, current, 3, personState)
   }
   return { entries, vitals }
 }
 
-function buildHealthConnectRandomForDay(dayDate, now) {
+function buildHealthConnectRandomForDay(dayDate, now, personState) {
   const current = now || new Date()
+  const state = personState || createSimPersonState()
   const ymd = todayYmd(dayDate)
   const eligible = HC_MEALS.filter((mealType) =>
     elapsedGlucoseNodesOnDay(dayDate, current).includes(HC_MEAL_TO_NODE[mealType])
@@ -459,30 +547,33 @@ function buildHealthConnectRandomForDay(dayDate, now) {
       const slot = clampMsToNow(slotDateOnYmd(ymd, hm[0], hm[1], randInt(0, 40)).getTime(), current) - i
       return {
         id: `sim-hc-${ymd}-${Date.now()}-${i}`,
-        level: { millimolesPerLiter: randFloat(3.5, 12.0, 1) },
+        level: { millimolesPerLiter: glucoseValueForNode(nodeCode, state.profile) },
         time: offsetDateTimeFromMs(slot),
         mealType
       }
     }),
-    vitals: buildVitalsRandom(ymd, current)
+    vitals: buildVitalsRandom(ymd, current, state)
   }
 }
 
 function buildHealthConnectRandom(now, dayCount) {
   const current = now || new Date()
+  const personState = createSimPersonState()
   const records = []
   const vitals = []
-  eachPastDay(dayCount || 1, current).forEach((dayDate) => {
-    const dayPayload = buildHealthConnectRandomForDay(dayDate, current)
+  eachPastDay(dayCount || 1, current).forEach((dayDate, index) => {
+    if (index > 0) advanceSimPersonState(personState)
+    const dayPayload = buildHealthConnectRandomForDay(dayDate, current, personState)
     records.push.apply(records, dayPayload.records)
     vitals.push.apply(vitals, dayPayload.vitals)
   })
-  if (!records.length) return buildHealthConnectRandomForDay(current, current)
+  if (!records.length) return buildHealthConnectRandomForDay(current, current, personState)
   return { records, vitals }
 }
 
-function buildAppleHealthRandomForDay(dayDate, now) {
+function buildAppleHealthRandomForDay(dayDate, now, personState) {
   const current = now || new Date()
+  const state = personState || createSimPersonState()
   const ymd = todayYmd(dayDate)
   const eligible = Object.keys(HUAWEI_MEASURE_TO_NODE)
     .map(Number)
@@ -498,7 +589,7 @@ function buildAppleHealthRandomForDay(dayDate, now) {
       const slot = clampMsToNow(slotDateOnYmd(ymd, hm[0], hm[1], randInt(0, 40)).getTime(), current) - i
       return {
         uuid: `sim-apple-${ymd}-${Date.now()}-${i}-${randInt(100, 999)}`,
-        quantity: randFloat(3.5, 12.0, 1),
+        quantity: glucoseValueForNode(nodeCode, state.profile),
         unit: 'mmol/L',
         startDate: offsetDateTimeFromMs(slot),
         metadata: {
@@ -506,20 +597,22 @@ function buildAppleHealthRandomForDay(dayDate, now) {
         }
       }
     }),
-    vitals: buildVitalsRandom(ymd, current)
+    vitals: buildVitalsRandom(ymd, current, state)
   }
 }
 
 function buildAppleHealthRandom(now, dayCount) {
   const current = now || new Date()
+  const personState = createSimPersonState()
   const samples = []
   const vitals = []
-  eachPastDay(dayCount || 1, current).forEach((dayDate) => {
-    const dayPayload = buildAppleHealthRandomForDay(dayDate, current)
+  eachPastDay(dayCount || 1, current).forEach((dayDate, index) => {
+    if (index > 0) advanceSimPersonState(personState)
+    const dayPayload = buildAppleHealthRandomForDay(dayDate, current, personState)
     samples.push.apply(samples, dayPayload.samples)
     vitals.push.apply(vitals, dayPayload.vitals)
   })
-  if (!samples.length) return buildAppleHealthRandomForDay(current, current)
+  if (!samples.length) return buildAppleHealthRandomForDay(current, current, personState)
   return { samples, vitals }
 }
 
