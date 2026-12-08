@@ -314,6 +314,14 @@
 .meal-food-name { min-width: 0; color: var(--ink); font-size: var(--fs-body); font-weight: 600; line-height: 1.6; word-break: break-all; }
 .meal-food-weight { color: var(--muted); font-size: var(--fs-small); }
 .meal-food-nutrients { display: block; margin-top: 8rpx; color: var(--muted); font-size: var(--fs-small); line-height: 1.8; }
+.meal-food-tags { display: flex; flex-wrap: wrap; gap: 8rpx; margin-top: 8rpx; }
+.meal-food-tag { font-size: 20rpx; color: var(--brand-dark); background: rgba(178, 106, 0, 0.08); border-radius: 8rpx; padding: 2rpx 10rpx; }
+.attribution-card { margin-top: 24rpx; padding: 20rpx; border-radius: 12rpx; background: #fff7eb; border: 1rpx solid #f0d9b5; }
+.attribution-title { color: var(--ink); font-size: var(--fs-body); font-weight: 700; line-height: 1.6; }
+.attribution-body { display: block; margin-top: 8rpx; color: var(--ink); font-size: var(--fs-small); line-height: 1.8; word-break: break-all; }
+.attribution-actions { display: flex; flex-wrap: wrap; gap: 8rpx; margin-top: 12rpx; }
+.attribution-action { font-size: 20rpx; color: var(--brand-dark); background: #fff; border: 1rpx solid #f0d9b5; border-radius: 999rpx; padding: 4rpx 14rpx; }
+.attribution-disclaimer { display: block; margin-top: 12rpx; color: var(--muted); font-size: 20rpx; line-height: 1.6; }
 .meal-detail-meta { display: flex; flex-direction: column; gap: 12rpx; margin-top: 24rpx; color: var(--ink); font-size: var(--fs-small); line-height: 1.8; }
 .meal-detail-meta > text { word-break: break-all; }
 .meal-photo-wrap { margin-top: 24rpx; }

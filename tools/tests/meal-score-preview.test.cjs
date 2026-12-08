@@ -97,8 +97,8 @@ function createPage(options = {}) {
       }
     },
     '../../utils/request': { getToken: () => 'test-token' },
-    // 按菜分组是纯函数，直接复用真实实现（测的是页面接线，不是分组逻辑本身）
-    '../../utils/meal-dish': require('../../utils/meal-dish'),
+    // 两层营养展示是纯函数，直接复用真实实现（测的是页面接线，不是组装逻辑本身）
+    '../../utils/meal-composition': require('../../utils/meal-composition'),
     '../../utils/record-window': { getNodeRecordWindow: () => ({ locked: false }) },
     '../../utils/constants': require('../../utils/constants')
   }
@@ -150,8 +150,8 @@ test('识别成功进入 ready，并保留分析令牌与逐项置信信息', as
   assert.equal(page.data.items[0].needsConfirmation, false)
   assert.equal(page.data.analysisReady, true)
   assert.equal(page.data.carbsG, 25)
-  assert.equal(page.data.mealSummaryText, '识别 1 种食物')
-  assert.equal(page.data.foodNamesText, '米饭')
+  assert.equal(page.data.mealSummaryText, '识别 1 道菜品')
+  assert.equal(page.data.dishNamesText, '米饭（共 1 种食材）')
   assert.equal(page.data.currentGlucose, '5.6')
 })
 
@@ -299,7 +299,8 @@ test('缺少基准克重时步进器置灰并提示先填克重', async () => {
   await flush()
   assert.equal(page.data.items[0].baseWeight, '')
   assert.equal(page.data.items[0].portionDisabled, true)
-  assert.equal(page.data.analysisReady, false)
+  // 克重可选：缺克重不再阻塞保存（越界才阻塞）
+  assert.equal(page.data.analysisReady, true)
   page.onPortionStep({ currentTarget: { dataset: { index: 0, delta: 0.5 } } })
   assert.match(calls.toasts.at(-1)[0].title, /克重/)
 })
@@ -529,36 +530,21 @@ test('适食分析请求携带食物字段，响应写入档位/单项/规则版
   assert.equal(page.data.previewError, '')
 })
 
-test('分析卡生成三档计数、结论说明与逐项建议兜底', async () => {
+test('饮食建议收敛为一条结论，依据可展开', async () => {
   const { page } = createPage()
   await page.onLoad({ nodeId: 'breakfast' })
   await flush()
   await page.loadPreview()
-  assert.equal(page.data.tierCounts.LOW, 0)
-  assert.equal(page.data.tierCounts.MODERATE, 0)
-  assert.equal(page.data.tierCounts.HIGH, 1)
-  assert.equal(page.data.tierCounts.UNKNOWN, 0)
-  // 2026-11-27：不再分析份量，HIGH 档的说明改成「建议适量食用，可先吃蔬菜和蛋白质」
-  assert.match(page.data.analysisSub, /建议适量食用/)
-  assert.equal(page.data.adviceItems[0].adviceText, '不建议食用，可换用升糖负担更低的食物')
-  assert.equal(page.data.adviceTitle, '逐项建议')
-  assert.equal(page.data.adviceToggleLabel, '展开 1 项')
-  assert.equal(page.data.adviceOpen, false)
-  page.onToggleAdvice()
-  assert.equal(page.data.adviceOpen, true)
-  assert.equal(page.data.adviceToggleLabel, '收起')
-  page.onFilterTier({ currentTarget: { dataset: { tier: 'LOW' } } })
-  assert.equal(page.data.rateFilter, 'LOW')
-  assert.equal(page.data.adviceOpen, true)
-  assert.equal(page.data.adviceItems.length, 0)
-  assert.equal(page.data.adviceEmptyText, '没有该档位的食物')
-  assert.equal(page.data.adviceTitle, '逐项建议 · 建议食用')
-  page.onClearFilter()
-  assert.equal(page.data.rateFilter, '')
-  assert.equal(page.data.adviceItems.length, 1)
+  assert.equal(page.data.diet.leadText, '本餐偏需要调整：米饭')
+  assert.equal(page.data.diet.actionText, '米饭 → 不建议食用，可换用升糖负担更低的食物')
+  assert.equal(page.data.diet.disclaimer, '结果仅供参考，不构成医疗建议。')
+  assert.equal(page.data.diet.ruleVersion, '2026.11.1-placeholder')
+  assert.equal(page.data.dietBasisOpen, false)
+  page.onToggleDietBasis()
+  assert.equal(page.data.dietBasisOpen, true)
 })
 
-test('逐项建议优先使用后端 adviceText', async () => {
+test('饮食建议优先使用后端 adviceText，并默认收起依据', async () => {
   const { page } = createPage({ previewResult: {
     tier: 'MODERATE', tierLabel: '升糖负担中等', ruleVersion: '2026.11.2', worstRuleCode: 'CAT1_STAPLE_MODERATE',
     items: [{ foodId: 12, foodName: '米饭', tier: 'MODERATE', tierLabel: '升糖负担中等',
@@ -568,11 +554,65 @@ test('逐项建议优先使用后端 adviceText', async () => {
   await page.onLoad({ nodeId: 'breakfast' })
   await flush()
   await page.loadPreview()
-  assert.equal(page.data.adviceItems[0].adviceText, '建议控制在半碗左右')
-  assert.equal(page.data.tierCounts.LOW, 0)
-  assert.equal(page.data.tierCounts.MODERATE, 1)
-  assert.equal(page.data.tierCounts.HIGH, 0)
-  assert.equal(page.data.tierCounts.UNKNOWN, 0)
+  assert.equal(page.data.diet.leadText, '本餐偏需要调整：米饭')
+  assert.equal(page.data.diet.actionText, '米饭 → 建议控制在半碗左右')
+  assert.equal(page.data.diet.reasonText, '建议控制在半碗左右')
+  assert.equal(page.data.dietBasisOpen, false)
+})
+
+test('两层展示：食材去重、整餐合计含烹调油、菜品默认收起且可展开', async () => {
+  const meal = identifiedMeal()
+  meal.items = [
+    { ...meal.items[0], dishName: '蛋炒饭', cookMethod: '炒' },
+    { ...meal.items[0], foodName: '鸡蛋', foodId: 13, libraryFoodId: 99, weightG: 50,
+      carbsPer100g: 2.8, caloriesPer100g: 144, dishName: '蛋炒饭', cookMethod: '炒' },
+    { ...meal.items[0], foodName: '青椒', foodId: 14, libraryFoodId: 98, weightG: 30,
+      carbsPer100g: 5.4, caloriesPer100g: 22, dishName: '蛋炒饭', cookMethod: '炒' }
+  ]
+  const { page } = createPage({ analyze: () => meal })
+  await page.onLoad({ nodeId: 'breakfast' })
+  await flush()
+  assert.equal(page.data.dishCount, 1)
+  assert.equal(page.data.ingredientCount, 3)
+  assert.equal(page.data.dishNamesText, '蛋炒饭（共 3 种食材）')
+  assert.match(page.data.mealTotal.noteText, /1 道菜品 · 3 种食材 · 含烹调油估算 8g/)
+  // 3 条成分 + 烹调油才可折叠，默认收起；菜品合计始终可读
+  assert.equal(page.data.dishes[0].foldable, true)
+  assert.equal(page.data.dishes[0].collapsed, true)
+  page.onToggleDishFold({ currentTarget: { dataset: { dish: '蛋炒饭' } } })
+  assert.equal(page.data.dishes[0].collapsed, false)
+  page.onOpenIngredientEdit({ currentTarget: { dataset: { index: 2 } } })
+  assert.equal(page.data.editingItemIndex, 2)
+  page.onOpenIngredientEdit({ currentTarget: { dataset: { index: 2 } } })
+  assert.equal(page.data.editingItemIndex, -1)
+})
+
+test('食材表默认展开，可收起再展开', async () => {
+  const { page } = createPage()
+  await page.onLoad({ nodeId: 'breakfast' })
+  await flush()
+  assert.equal(page.data.ingredientLimited, false)
+  page.onToggleIngredientList()
+  assert.equal(page.data.ingredientLimited, true)
+  page.onToggleIngredientList()
+  assert.equal(page.data.ingredientLimited, false)
+})
+
+test('跨菜品重复食材只在食材表出现一次，保存简述同步去重', async () => {
+  const meal = identifiedMeal()
+  meal.items = [
+    { ...meal.items[0], dishName: '鸡蛋羹' },
+    { ...meal.items[0], dishName: '韭菜鸡蛋' }
+  ]
+  const { page, calls } = createPage({ analyze: () => meal })
+  await page.onLoad({ nodeId: 'breakfast' })
+  await flush()
+  assert.equal(page.data.ingredientCount, 1)
+  assert.equal(page.data.dishCount, 2)
+  assert.equal(page.data.foodsText, '米饭')
+  await page.onSave()
+  await flush()
+  assert.equal(calls.payloads.at(-1).foodsText, '米饭')
 })
 
 test('分析失败只回显提示，不影响保存', async () => {

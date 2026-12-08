@@ -154,6 +154,21 @@ function emailLogin(email, emailCode) {
   })
 }
 
+/** 冷静期拦截：仅 40901 且带回一次性票据时才需要弹二次确认。 */
+function isRecoverConfirm(err) {
+  return !!err && err.code === 40901 && !!(err.body && err.body.data && err.body.data.recoverTicket)
+}
+
+/** 冷静期内确认恢复并登录：票据一次性消费，成功后同样签发正式 Token。 */
+function confirmCancelRecovery(ticket) {
+  return post('/auth/cancel-recovery/sessions', { ticket }, { auth: false, timeout: 15000 }).then((data) => {
+    setToken(data.accessToken)
+    wx.setStorageSync('isLoggedIn', true)
+    rememberRecovered(data)
+    return data
+  })
+}
+
 function logoutRemote() {
   return del('/auth/sessions/current', null, { auth: true }).catch(() => null)
 }
@@ -442,6 +457,11 @@ function analyzeMealPhoto(payload, idempotencyKey) {
 
 function predictMealGlucose(payload) {
   return post('/predictions/meal-glucose', payload, { auth: true })
+}
+
+/** 适食分析预览：纯规则、不写库；页面每次改克重后重新调用。 */
+function previewMealSuitability(payload) {
+  return post('/meal-suitability/preview', payload, { auth: true })
 }
 
 function saveMealRecord(payload) {
@@ -856,6 +876,8 @@ module.exports = {
   phoneLogin,
   sendEmailCode,
   emailLogin,
+  isRecoverConfirm,
+  confirmCancelRecovery,
   logoutRemote,
   fetchBanners,
   fetchNews,
@@ -883,6 +905,7 @@ module.exports = {
   saveMealRecord,
   analyzeMealPhoto,
   predictMealGlucose,
+  previewMealSuitability,
   fetchDayMeals,
   deleteMealRecord,
   fetchMyDevices,
