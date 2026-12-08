@@ -119,6 +119,21 @@ function rememberRecovered(data) {
   } catch (_) { /* 非小程序环境（测试）忽略 */ }
 }
 
+/** 识别注销冷静期的二次确认响应；普通登录失败仍显示服务端原始提示。 */
+function isRecoverConfirm(err) {
+  return !!err && err.code === 40901 && !!(err.body && err.body.data)
+}
+
+/** 用户明确同意恢复后提交一次性票据，只有请求成功才保存登录态。 */
+function confirmCancelRecovery(ticket) {
+  return post('/auth/cancel-recovery/sessions', { ticket }, { auth: false, timeout: 15000 }).then((data) => {
+    setToken(data.accessToken)
+    wx.setStorageSync('isLoggedIn', true)
+    rememberRecovered(data)
+    return data
+  })
+}
+
 function wechatLogin(code) {
   return post('/auth/wechat/sessions', { code }, { auth: false, timeout: 15000 }).then((data) => {
     setToken(data.accessToken)
@@ -856,6 +871,8 @@ module.exports = {
   phoneLogin,
   sendEmailCode,
   emailLogin,
+  confirmCancelRecovery,
+  isRecoverConfirm,
   logoutRemote,
   fetchBanners,
   fetchNews,

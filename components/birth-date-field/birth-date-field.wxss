@@ -12,15 +12,16 @@
   display: flex;
   flex-direction: row;
   align-items: center;
-  min-height: 64rpx;
+  /* 与普通字段相同的文字行高，避免日历按钮撑高整行。 */
+  min-height: calc(var(--fs-body, 30rpx) * 1.4);
   gap: 14rpx;
 }
 
 .birth-input {
   flex: 1;
   min-width: 0;
-  height: 64rpx;
-  line-height: 64rpx;
+  height: calc(var(--fs-body, 30rpx) * 1.4);
+  line-height: calc(var(--fs-body, 30rpx) * 1.4);
   padding: 0;
   font-size: var(--fs-body, 30rpx);
   text-align: right;
@@ -36,8 +37,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 64rpx;
-  height: 64rpx;
+  width: calc(var(--fs-body, 30rpx) * 1.4);
+  height: calc(var(--fs-body, 30rpx) * 1.4);
   padding: 0;
   color: var(--brand, #0969da);
 }

@@ -169,7 +169,7 @@ Page({
       this.openCancelRecoverModal(err.body.data)
       return
     }
-    wx.showToast({ title: err.message || '登录失败', icon: 'none' })
+    wx.showToast({ title: (err && err.message) || '登录失败', icon: 'none' })
   },
 
   openCancelRecoverModal(payload) {

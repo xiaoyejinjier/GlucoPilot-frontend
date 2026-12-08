@@ -91,8 +91,8 @@
   /* 与健康档案编辑页保持一致，标题对齐输入主行而不是下方提示。 */
   display: flex;
   align-items: center;
-  min-height: 64rpx;
-  line-height: 1.6;
+  min-height: calc(var(--fs-body, 30rpx) * 1.4);
+  line-height: 1.4;
 }
 
 .bio-field {

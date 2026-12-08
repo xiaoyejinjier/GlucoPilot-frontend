@@ -40,12 +40,17 @@
   align-items: flex-start;
 }
 
+/* 卡片已有上内边距，首行不再叠加一层，保持与后续字段一致的视觉留白。 */
+.birth-form-item:first-child {
+  padding-top: 0;
+}
+
 .birth-form-item .label {
-  /* 与生日输入和日历按钮共用主行高度，校验提示换行时不牵动标题。 */
+  /* 与普通字段共用文字行高；校验提示单独换行，不用固定高度撑大首行。 */
   display: flex;
   align-items: center;
-  min-height: 64rpx;
-  line-height: 1.6;
+  min-height: calc(var(--fs-body, 30rpx) * 1.4);
+  line-height: 1.4;
 }
 
 .date-picker-value {
