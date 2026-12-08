@@ -93,6 +93,8 @@ function buildIngredientCards(items) {
     seen[key] = true
     const perCarbs = numberOrNull(item.carbsPer100g)
     const perCalories = numberOrNull(item.caloriesPer100g)
+    // GI 只展示食品库快照值；未命中库（模型估算/自定义添加）不编造，统一显示占位符
+    const perGi = numberOrNull(item.giValue)
     const tags = item.role === SEASONING
       ? [SEASONING_TAG]
       : (Array.isArray(item.tagLabels) ? item.tagLabels.filter(Boolean) : [])
@@ -103,7 +105,9 @@ function buildIngredientCards(items) {
       estimate: item.nutritionSource === 'AI_ESTIMATE',
       unknown: perCarbs === null || perCalories === null,
       carbsText: gramsText(perCarbs),
-      caloriesText: kcalText(perCalories)
+      caloriesText: kcalText(perCalories),
+      hasGi: perGi !== null,
+      giText: perGi === null ? '—' : numericText(perGi)
     })
   })
   return cards
@@ -144,7 +148,9 @@ function buildDish(name, grouped, rules, collapsedMap) {
   const dishKey = 'dish:' + dishName
 
   const rows = []
-  const confirmItems = []
+  // 低置信勾选按「菜品」聚合：一道菜无论几个成分置信度低，只保留一个勾选项
+  const pendingIndexes = []
+  let pendingConfirmed = 0
   let weightTotal = null
   let carbsTotal = null
   let caloriesTotal = null
@@ -161,11 +167,8 @@ function buildDish(name, grouped, rules, collapsedMap) {
     if (carbs !== null) carbsTotal = (carbsTotal || 0) + carbs
     if (calories !== null) caloriesTotal = (caloriesTotal || 0) + calories
     if (item.needsConfirmation) {
-      confirmItems.push({
-        itemIndex: entry.itemIndex,
-        foodName: item.foodName,
-        confirmed: item.confirmed === true
-      })
+      pendingIndexes.push(entry.itemIndex)
+      if (item.confirmed === true) pendingConfirmed += 1
     }
     rows.push({
       rowKey: dishKey + ':r' + position,
@@ -185,6 +188,16 @@ function buildDish(name, grouped, rules, collapsedMap) {
       water: false
     })
   })
+
+  // 勾选粒度 = 菜品：一道菜只出一行「请确认」，勾上即确认该菜全部低置信成分
+  const confirmItems = pendingIndexes.length
+    ? [{
+        itemIndex: pendingIndexes[0],
+        itemIndexes: pendingIndexes,
+        count: pendingIndexes.length,
+        confirmed: pendingConfirmed === pendingIndexes.length
+      }]
+    : []
 
   const oilG = round1(rule.oilG || 0)
   if (oilG > 0) {

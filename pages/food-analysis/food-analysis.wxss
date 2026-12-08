@@ -731,14 +731,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.nutrition-card .nutri-side {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 8rpx;
-  flex-shrink: 0;
-}
-
 .nutrition-card .nutri-tags {
   display: flex;
   flex-wrap: wrap;
@@ -755,15 +747,29 @@
 }
 
 .nutrition-card .nutri-facts {
-  display: flex;
-  gap: 14rpx;
   flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
 }
 
 .nutrition-card .nutri-fact {
   font-size: 22rpx;
   color: var(--ink-2, #5c554a);
   font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 固定列宽 + 右对齐，保证每行的碳水、热量纵向成列；列宽按较长英文词条留量 */
+.nutrition-card .nutri-fact.is-carbs {
+  width: 124rpx;
+}
+
+.nutrition-card .nutri-fact.is-kcal {
+  width: 176rpx;
 }
 
 .nutrition-card .nutri-row.is-unknown .nutri-fact {
@@ -831,6 +837,18 @@
 .nutrition-card .nutri-tag.is-estimate {
   color: #9a6200;
   background: #fff4e0;
+}
+
+/* GI 徽标：只展示食品库快照值，无数据时弱化为占位符，不与来源标签混色 */
+.nutrition-card .nutri-gi {
+  color: #24598f;
+  background: #eef5fd;
+  font-variant-numeric: tabular-nums;
+}
+
+.nutrition-card .nutri-gi.is-empty {
+  color: #9a958c;
+  background: #f4f3f0;
 }
 
 /* 菜品营养明细 */
@@ -1136,4 +1154,45 @@
 .diet-card .basis-line {
   display: block;
   margin-top: 6rpx;
+}
+
+/* 主结论按档位上色：HIGH 红 / MODERATE 琥珀 / LOW 绿 / UNKNOWN 中性 */
+.diet-lead.diet-high { color: #a52a22; }
+.diet-lead.diet-moderate { color: #9a6200; }
+.diet-lead.diet-low { color: #1f7a4d; }
+.diet-lead.diet-unknown { color: var(--ink-2, #5c554a); }
+
+/* 次要建议：默认折叠，展开后逐条「结论 + 怎么做」 */
+.diet-secondary {
+  margin-top: 12rpx;
+}
+
+.diet-secondary .diet-secondary-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+}
+
+.diet-secondary-item {
+  display: block;
+  margin-top: 10rpx;
+}
+
+.diet-secondary-lead {
+  display: block;
+  font-size: 24rpx;
+  font-weight: 600;
+  color: var(--ink-1, #2f2a22);
+}
+
+.diet-secondary-lead.diet-high { color: #a52a22; }
+.diet-secondary-lead.diet-moderate { color: #9a6200; }
+.diet-secondary-lead.diet-low { color: #1f7a4d; }
+
+.diet-secondary-action {
+  display: block;
+  margin-top: 4rpx;
+  font-size: 24rpx;
+  line-height: 1.6;
+  color: var(--ink-2, #5c554a);
 }

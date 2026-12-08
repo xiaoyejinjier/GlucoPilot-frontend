@@ -530,18 +530,57 @@ test('适食分析请求携带食物字段，响应写入档位/单项/规则版
   assert.equal(page.data.previewError, '')
 })
 
-test('饮食建议收敛为一条结论，依据可展开', async () => {
+test('饮食建议收敛为 1 主 + 2 次，依据可展开', async () => {
   const { page } = createPage()
   await page.onLoad({ nodeId: 'breakfast' })
   await flush()
   await page.loadPreview()
   assert.equal(page.data.diet.leadText, '本餐偏需要调整：米饭')
   assert.equal(page.data.diet.actionText, '米饭 → 不建议食用，可换用升糖负担更低的食物')
-  assert.equal(page.data.diet.disclaimer, '结果仅供参考，不构成医疗建议。')
+  assert.equal(page.data.diet.noteText, '结果仅供参考，不构成医疗建议。')
   assert.equal(page.data.diet.ruleVersion, '2026.11.1-placeholder')
   assert.equal(page.data.dietBasisOpen, false)
+  assert.equal(page.data.dietSecondary.length, 0)
+  assert.equal(page.data.dietStructures.length, 0)
   page.onToggleDietBasis()
   assert.equal(page.data.dietBasisOpen, true)
+})
+
+test('后端返回 advices 时按 1 主 2 次渲染，次要建议默认折叠', async () => {
+  const { page } = createPage({ previewResult: {
+    tier: 'MODERATE', tierLabel: '升糖负担中等', ruleVersion: '2026.12.1',
+    items: [{ foodId: 12, foodName: '米饭', tier: 'MODERATE', tierLabel: '升糖负担中等', adviceText: '适量食用' }],
+    disclaimer: '结果仅供参考，不构成医疗建议。',
+    advices: [
+      { code: 'STAPLE_OVER', scope: 'MEAL', level: 'MODERATE', leadText: '本餐主食偏多',
+        actionText: '建议主食减量', reasonText: '依据：主食合计 260g（>200g）。结果仅供参考，不构成医疗建议。', primary: true },
+      { code: 'NO_PROTEIN', scope: 'MEAL', level: 'MODERATE', leadText: '本餐缺少蛋白质',
+        actionText: '建议加一个鸡蛋', reasonText: '依据：未识别到肉蛋、奶或豆制品。', primary: false },
+      { code: 'INFO_MISSING', scope: 'MEAL', level: 'UNKNOWN', leadText: '本餐有 1 项信息不足',
+        actionText: '建议补充克重', reasonText: '依据：1 项：自制菜。', primary: false }
+    ],
+    structures: [
+      { code: 'STAPLE_OVER', name: '主食偏多', level: 'MODERATE', detail: '主食合计 260g（>200g）' },
+      { code: 'NO_PROTEIN', name: '缺少蛋白质', level: 'MODERATE', detail: '未识别到肉蛋、奶或豆制品' }
+    ]
+  } })
+  await page.onLoad({ nodeId: 'breakfast' })
+  await flush()
+  await page.loadPreview()
+  // 主结论取 advices[0]，不按 items 档位重排
+  assert.equal(page.data.diet.leadText, '本餐主食偏多')
+  assert.equal(page.data.diet.actionText, '建议主食减量')
+  assert.equal(page.data.diet.tone, 'moderate')
+  // 后 2 条进折叠区：默认收起，展开后可见
+  assert.equal(page.data.dietSecondary.length, 2)
+  assert.equal(page.data.dietSecondary[0].code, 'NO_PROTEIN')
+  assert.equal(page.data.dietSecondaryOpen, false)
+  page.onToggleDietSecondary()
+  assert.equal(page.data.dietSecondaryOpen, true)
+  // 依据 = 结构明细 + 免责声明
+  assert.equal(page.data.dietStructures.length, 2)
+  assert.equal(page.data.dietStructures[0].detail, '主食合计 260g（>200g）')
+  assert.equal(page.data.diet.noteText, '结果仅供参考，不构成医疗建议。')
 })
 
 test('饮食建议优先使用后端 adviceText，并默认收起依据', async () => {
@@ -557,6 +596,7 @@ test('饮食建议优先使用后端 adviceText，并默认收起依据', async 
   assert.equal(page.data.diet.leadText, '本餐偏需要调整：米饭')
   assert.equal(page.data.diet.actionText, '米饭 → 建议控制在半碗左右')
   assert.equal(page.data.diet.reasonText, '建议控制在半碗左右')
+  assert.equal(page.data.diet.noteText, '结果仅供参考，不构成医疗建议。')
   assert.equal(page.data.dietBasisOpen, false)
 })
 

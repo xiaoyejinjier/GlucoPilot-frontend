@@ -43,6 +43,17 @@ const ADVICE_FALLBACK = {
   UNKNOWN: '信息不足，建议补充重量或改用食品库食物'
 }
 
+// 饮食建议的「空状态」：预览重置、请求失败、无可用建议时统一回填，避免残留上一次的结论
+function emptyDietState() {
+  return {
+    dietBasisOpen: false,
+    dietSecondaryOpen: false,
+    diet: { leadText: '', actionText: '', reasonText: '', noteText: '', ruleVersion: '', tone: '' },
+    dietSecondary: [],
+    dietStructures: []
+  }
+}
+
 Page({
   data: {
     displayStyle: '',
@@ -71,9 +82,12 @@ Page({
     preview: null,
     previewLoading: false,
     previewError: '',
-    // 饮食建议：整餐只给一条「最需要调整」的结论，依据折叠在卡内
-    diet: { leadText: '', actionText: '', reasonText: '', disclaimer: '', ruleVersion: '', tone: '' },
+    // 饮食建议：1 条主结论 + 最多 2 条次要建议（默认折叠），依据折叠在卡内
+    diet: { leadText: '', actionText: '', reasonText: '', noteText: '', ruleVersion: '', tone: '' },
     dietBasisOpen: false,
+    dietSecondaryOpen: false,
+    dietSecondary: [],
+    dietStructures: [],
     // 两层展示：食材营养表（去重）+ 菜品营养明细（含烹调油）
     composition: null,
     ingredientCards: [],
@@ -375,8 +389,7 @@ Page({
     if (ready) this.schedulePreview()
     else {
       this._previewVersion = (this._previewVersion || 0) + 1
-      this.setData({ preview: null, previewError: '', previewLoading: false, dietBasisOpen: false,
-        diet: { leadText: '', actionText: '', reasonText: '', disclaimer: '', ruleVersion: '', tone: '' } })
+      this.setData(Object.assign({ preview: null, previewError: '', previewLoading: false }, emptyDietState()))
     }
   },
 
@@ -414,19 +427,51 @@ Page({
       this.setData({ preview: result, previewLoading: false, ...this.buildDietAdvice(result) })
     } catch (error) {
       if (!this._alive || version !== this._previewVersion) return
-      this.setData({ preview: null, previewLoading: false,
-        previewError: (error && error.message) || '分析暂不可用，可稍后重试',
-        dietBasisOpen: false,
-        diet: { leadText: '', actionText: '', reasonText: '', disclaimer: '', ruleVersion: '', tone: '' } })
+      this.setData(Object.assign({ preview: null, previewLoading: false,
+        previewError: (error && error.message) || '分析暂不可用，可稍后重试' }, emptyDietState()))
     }
   },
 
-  // 饮食建议：整餐只展示「最需要调整」的一项，原因/免责/规则版本折叠为依据
+  // 饮食建议：后端已按「1 主 + 2 次」排好序（V130），前端只负责展示与折叠。
+  // 拿不到 advices（旧版本/异常响应）时退回「按单项档位推一条」，保证灰度期间不出现空卡。
   buildDietAdvice(preview) {
+    const advices = preview && Array.isArray(preview.advices) ? preview.advices : []
+    const structures = preview && Array.isArray(preview.structures) ? preview.structures : []
+    const disclaimer = (preview && preview.disclaimer) || ''
+    const ruleVersion = (preview && preview.ruleVersion) || ''
+    if (advices.length) {
+      const main = advices[0] || {}
+      const secondary = advices.slice(1)
+        .filter((item) => item && (item.leadText || item.actionText))
+        .map((item) => ({
+          code: item.code || '',
+          tone: String(item.level || 'UNKNOWN').toLowerCase(),
+          leadText: item.leadText || '',
+          actionText: item.actionText || ''
+        }))
+      return {
+        dietBasisOpen: false,
+        dietSecondaryOpen: false,
+        diet: {
+          tone: String(main.level || 'UNKNOWN').toLowerCase(),
+          leadText: main.leadText || '',
+          actionText: main.actionText || '',
+          // 主结论的依据句由后端拼好（含免责声明）；有结构明细时以明细代替，避免同一句重复两次
+          reasonText: main.reasonText || '',
+          noteText: disclaimer,
+          ruleVersion
+        },
+        dietSecondary: secondary,
+        dietStructures: structures.map((finding) => ({
+          code: finding.code || '',
+          name: finding.name || '',
+          detail: finding.detail || '',
+          tone: String(finding.level || 'UNKNOWN').toLowerCase()
+        }))
+      }
+    }
     const list = preview && Array.isArray(preview.items) ? preview.items : []
-    const empty = { dietBasisOpen: false,
-      diet: { leadText: '', actionText: '', reasonText: '', disclaimer: '', ruleVersion: '', tone: '' } }
-    if (!list.length) return empty
+    if (!list.length) return emptyDietState()
     const rank = { HIGH: 0, MODERATE: 1, LOW: 2, UNKNOWN: 3 }
     const sorted = list.slice().sort((a, b) => {
       const left = rank[a && a.tier] == null ? 3 : rank[a.tier]
@@ -436,7 +481,7 @@ Page({
     const primary = sorted.find((item) => item && item.tier === 'HIGH')
       || sorted.find((item) => item && item.tier === 'MODERATE')
       || sorted[0]
-    if (!primary) return empty
+    if (!primary) return emptyDietState()
     const tier = primary.tier || 'UNKNOWN'
     const needsAdjust = tier === 'HIGH' || tier === 'MODERATE'
     const sameTierCount = list.filter((item) => item && item.tier === tier).length
@@ -445,6 +490,7 @@ Page({
     const adviceLine = stripTierPrefix(adviceText, tierLabel)
     return {
       dietBasisOpen: false,
+      dietSecondaryOpen: false,
       diet: {
         tone: tier.toLowerCase(),
         leadText: needsAdjust
@@ -452,14 +498,20 @@ Page({
           : '本餐整体较均衡',
         actionText: needsAdjust ? primary.foodName + ' → ' + adviceLine : '暂无明显需要调整的菜品',
         reasonText: needsAdjust ? adviceText : '',
-        disclaimer: preview.disclaimer || '',
-        ruleVersion: preview.ruleVersion || ''
-      }
+        noteText: disclaimer,
+        ruleVersion
+      },
+      dietSecondary: [],
+      dietStructures: []
     }
   },
 
   onToggleDietBasis() {
     this.setData({ dietBasisOpen: !this.data.dietBasisOpen })
+  },
+
+  onToggleDietSecondary() {
+    this.setData({ dietSecondaryOpen: !this.data.dietSecondaryOpen })
   },
 
   onWeightInput(e) {
@@ -532,11 +584,20 @@ Page({
   },
   onToggleConfirm(e) {
     if (this.data.busy) return
-    const index = Number(e.currentTarget.dataset.index)
-    const item = this.data.items[index]
-    if (!item) return
-    const items = this.data.items.map((current, position) => position === index
-      ? { ...current, confirmed: !current.confirmed } : current)
+    // 勾选按菜品聚合成一行：dataset 传整道菜的低置信项序号，一次勾选/取消全部
+    const dataset = e.currentTarget.dataset || {}
+    const raw = dataset.indexes
+    const indexes = Array.isArray(raw)
+      ? raw.map(Number)
+      : (raw !== undefined && raw !== null && String(raw).trim() !== ''
+          ? String(raw).split(',').map(Number)
+          : [Number(dataset.index)])
+    const valid = indexes.filter((index) => this.data.items[index])
+    if (!valid.length) return
+    const next = !valid.every((index) => this.data.items[index].confirmed === true)
+    const target = new Set(valid)
+    const items = this.data.items.map((current, position) => target.has(position)
+      ? { ...current, confirmed: next } : current)
     this.setData({ items, saveError: '' })
     this.recalculate()
   },

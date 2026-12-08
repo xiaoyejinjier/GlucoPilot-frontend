@@ -30,11 +30,14 @@ test('餐食页脚本不出现份量判定与医疗结论文案', () => {
 
 test('餐食页展示文案由后端档位标签驱动，不自造结论', () => {
   const wxml = read('food-analysis.wxml')
-  // 2026-12-08：饮食建议收敛为一条结论，档位文案/建议/免责声明仍只来自预览接口，
-  // 页面只渲染派生后的 diet 视图模型，不硬编码判断
+  // 2026-12-08：饮食建议改为「1 主 + 2 次折叠」，主结论/次要建议/结构依据/免责声明全部来自预览接口，
+  // 页面只渲染派生后的 diet / dietSecondary / dietStructures 视图模型，不硬编码判断
   assert.match(wxml, /diet\.leadText/)
   assert.match(wxml, /diet\.actionText/)
-  assert.match(wxml, /diet\.disclaimer/)
+  assert.match(wxml, /dietSecondary/)
+  assert.match(wxml, /dietStructures/)
+  // 免责声明仍只来自接口（diet.noteText 由 preview.disclaimer 派生）
+  assert.match(wxml, /diet\.noteText/)
   assert.equal(wxml.includes('升糖负担较高'), false)
 })
 

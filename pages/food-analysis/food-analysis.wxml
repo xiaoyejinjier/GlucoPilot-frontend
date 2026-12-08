@@ -54,21 +54,20 @@
       <view wx:for="{{ingredientCards}}" wx:key="key" class="nutri-row {{item.unknown ? 'is-unknown' : ''}}">
         <view class="nutri-main">
           <text class="nutri-name">{{item.foodName}}</text>
-          <view wx:if="{{item.tags.length}}" class="nutri-tags">
+          <view class="nutri-tags">
             <text wx:for="{{item.tags}}" wx:for-item="tag" wx:key="*this" class="nutri-tag {{tag === '配料' ? 'is-ingredient' : ''}}">{{i18n.t((tag), locale)}}</text>
+            <text wx:if="{{item.estimate}}" class="nutri-tag is-estimate">{{i18n.t("估算", locale)}}</text>
+            <text class="nutri-tag nutri-gi {{item.hasGi ? '' : 'is-empty'}}">GI {{item.giText}}</text>
           </view>
         </view>
-        <view class="nutri-side">
-          <text wx:if="{{item.estimate}}" class="nutri-tag is-estimate">{{i18n.t("估算", locale)}}</text>
-          <view class="nutri-facts">
-            <text class="nutri-fact">{{i18n.t("碳水", locale)}} {{item.carbsText}}</text>
-            <text class="nutri-fact">{{i18n.t("热量", locale)}} {{item.caloriesText}}</text>
-          </view>
+        <view class="nutri-facts">
+          <text class="nutri-fact is-carbs">{{i18n.t("碳水", locale)}} {{item.carbsText}}</text>
+          <text class="nutri-fact is-kcal">{{i18n.t("热量", locale)}} {{item.caloriesText}}</text>
         </view>
       </view>
     </view>
     <view wx:if="{{ingredientLimited && ingredientCount > 4}}" class="nutri-more" bindtap="onToggleIngredientList" hover-class="ui-pressed" hover-start-time="0" hover-stay-time="90">{{i18n.t("展开全部", locale)}} {{ingredientCount}} {{i18n.t("项", locale)}}</view>
-    <text class="nutri-note">{{i18n.t("每 100g 食材的参考值；整餐合计与烹调油见下方。", locale)}}</text>
+    <text class="nutri-note">{{i18n.t("每 100g 食材的参考值；GI 取自食品库，— 表示暂无数据；整餐合计与烹调油见下方。", locale)}}</text>
   </view>
 
   <!-- 菜品营养明细：成分 + 烹调油/水 + 菜品合计，折叠下沉到每道菜 -->
@@ -155,7 +154,7 @@
         </block>
       </view>
 
-      <view wx:for="{{dish.confirmItems}}" wx:for-item="pending" wx:key="itemIndex" class="low-confidence-row" data-index="{{pending.itemIndex}}" bindtap="onToggleConfirm">
+      <view wx:for="{{dish.confirmItems}}" wx:for-item="pending" wx:key="itemIndex" class="low-confidence-row" data-indexes="{{pending.itemIndexes}}" bindtap="onToggleConfirm">
         <checkbox checked="{{pending.confirmed}}" color="#b26a00" />
         <text class="low-confidence-text">{{i18n.t("识别置信度较低，请确认名称与份量", locale)}}</text>
       </view>
@@ -171,7 +170,7 @@
     <text wx:for="{{warnings}}" wx:key="*this" class="recognition-warning">{{i18n.t((item), locale)}}</text>
   </view>
 
-  <!-- 饮食建议：只给一条最需要调整的结论，依据可展开 -->
+  <!-- 饮食建议：1 条主结论 + 最多 2 条次要建议（默认折叠），依据可展开 -->
   <view wx:if="{{phase === 'ready'}}" class="card diet-card">
     <view class="card-head">
       <text class="section-title">{{i18n.t("饮食建议", locale)}}</text>
@@ -179,14 +178,35 @@
     <text wx:if="{{diet.leadText}}" class="diet-lead diet-{{diet.tone}}">{{i18n.t((diet.leadText), locale)}}</text>
     <view wx:if="{{diet.actionText}}" class="diet-line">
       <text class="diet-text">{{i18n.t((diet.actionText), locale)}}</text>
-      <view wx:if="{{diet.reasonText}}" class="diet-link" bindtap="onToggleDietBasis" hover-class="ui-pressed" hover-start-time="0" hover-stay-time="90" aria-role="button" aria-label="{{i18n.t(dietBasisOpen ? '收起依据' : '查看依据', locale)}}">
+      <view wx:if="{{diet.reasonText || dietStructures.length}}" class="diet-link" bindtap="onToggleDietBasis" hover-class="ui-pressed" hover-start-time="0" hover-stay-time="90" aria-role="button" aria-label="{{i18n.t(dietBasisOpen ? '收起依据' : '查看依据', locale)}}">
         <text class="diet-link-text">{{i18n.t(dietBasisOpen ? '收起依据' : '查看依据', locale)}}</text>
         <view class="at-chev {{dietBasisOpen ? 'up' : ''}}"></view>
       </view>
     </view>
+
+    <!-- 次要建议：默认折叠，避免三条结论同屏互相稀释 -->
+    <view wx:if="{{dietSecondary.length}}" class="diet-secondary">
+      <view class="diet-secondary-toggle" bindtap="onToggleDietSecondary" hover-class="ui-pressed" hover-start-time="0" hover-stay-time="90" aria-role="button" aria-label="{{i18n.t(dietSecondaryOpen ? '收起其他建议' : '其他建议', locale)}}">
+        <text class="diet-link-text">{{i18n.t(dietSecondaryOpen ? '收起其他建议' : '其他建议', locale)}} · {{dietSecondary.length}}</text>
+        <view class="at-chev {{dietSecondaryOpen ? 'up' : ''}}"></view>
+      </view>
+      <view wx:if="{{dietSecondaryOpen}}" class="basis-body">
+        <view wx:for="{{dietSecondary}}" wx:key="code" class="diet-secondary-item">
+          <text class="diet-secondary-lead diet-{{item.tone}}">{{i18n.t((item.leadText), locale)}}</text>
+          <text wx:if="{{item.actionText}}" class="diet-secondary-action">{{i18n.t((item.actionText), locale)}}</text>
+        </view>
+      </view>
+    </view>
+
     <view wx:if="{{dietBasisOpen}}" class="basis-body">
-      <text class="basis-line">{{i18n.t((diet.reasonText), locale)}}</text>
-      <text wx:if="{{diet.disclaimer}}" class="analysis-disclaimer">{{i18n.t((diet.disclaimer), locale)}}</text>
+      <!-- 结构明细：逐条给出「判了什么 + 数据依据」，比一句结论更可核对 -->
+      <view wx:for="{{dietStructures}}" wx:key="code" class="basis-row">
+        <text class="basis-name">{{i18n.t((item.name), locale)}}</text>
+        <text class="basis-line">{{i18n.t((item.detail), locale)}}</text>
+      </view>
+      <text wx:if="{{!dietStructures.length && diet.reasonText}}" class="basis-line">{{i18n.t((diet.reasonText), locale)}}</text>
+      <!-- 依据句本身已含免责声明时不再重复；没有依据句（或依据用结构明细替换）时才单独展示 -->
+      <text wx:if="{{diet.noteText && (dietStructures.length || !diet.reasonText)}}" class="analysis-disclaimer">{{i18n.t((diet.noteText), locale)}}</text>
       <text wx:if="{{diet.ruleVersion}}" class="analysis-rule">{{i18n.t("规则版本", locale)}} {{diet.ruleVersion}}</text>
     </view>
     <text wx:if="{{previewError}}" class="recognition-tip">{{previewError}}</text>

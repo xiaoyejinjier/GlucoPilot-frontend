@@ -188,6 +188,7 @@
 当前血糖	Current glucose
 当前节点：	Current slot:\s
 实测血糖	Measured glucose
+餐后预测 · 按推荐吃法	Post-meal estimate · recommended pattern
 实测均糖	Mean glucose
 mmol/L · 实测血糖	mmol/L · measured
 平均血糖	Average glucose
@@ -2431,6 +2432,8 @@ SN：	SN:\s
 每 100g 食材	Per 100 g
 查看依据	View basis
 收起依据	Hide basis
+其他建议	Other tips
+收起其他建议	Hide other tips
 不计营养	Not counted
 食品库	Food library
 已修正	Edited
@@ -2444,10 +2447,20 @@ SN：	SN:\s
 精制主食	Refined staple
 道菜品	dishes
 识别	Recognized
-每 100g 食材的参考值；整餐合计与烹调油见下方。	Reference values per 100 g; see meal total and cooking oil below.
+每 100g 食材的参考值；GI 取自食品库，— 表示暂无数据；整餐合计与烹调油见下方。	Reference values per 100 g; GI comes from the food library, — means unavailable. See meal total and cooking oil below.
 展开食材营养表	Show ingredient nutrition
 收起食材营养表	Hide ingredient nutrition
 展开成分	Show ingredients
 收起成分	Hide ingredients
 估算	Estimated
 正在分析…	Analyzing…
+今日其它体征	Other vitals today
+正在加载体征…	Loading vitals…
+体征加载失败	Failed to load vitals
+设备类型	Device type
+全部设备	All devices
+设备数	Devices
+指标种类	Metric types
+暂无字段	No data fields
+推荐吃法预测日均值	Recommended-pattern daily average
+预测按当天已保存的三餐推荐值取平均；不足三餐按已有值计算，不计入实测统计。	Prediction averages the recommended values of the day's saved meals; with fewer than three meals it uses available values and is not counted as measured data.
