@@ -242,13 +242,10 @@ function pageForNavigation(name, tabBar) {
       '../../utils/consultation': { TOPICS: [] },
       '../../services/consultation': { PREVIEW_CAPABILITIES: {} },
       '../../utils/request': { getToken: () => 'navigation-test-account' },
-      '../../utils/vital-line-chart': require('../../utils/vital-line-chart'),
-      '../../utils/storage': { getTodayKey: () => '2026-12-08' },
       '../../utils/device-drafts': { listDeviceDrafts: () => [] },
-      '../../services/api': { fetchCommunityTags: async () => [], fetchMyDevices: async () => [], fetchVitalTrends: async () => ({ metrics: [] }) }
+      '../../services/api': { fetchCommunityTags: async () => [], fetchMyDevices: async () => [] }
     }[name] || {}),
-    wx: { navigateTo: options => state.pages.push(options), switchTab: options => state.tabs.push(options) },
-    setTimeout: () => 1, clearTimeout() {}
+    wx: { navigateTo: options => state.pages.push(options), switchTab: options => state.tabs.push(options) }
   })
   const page = { ...definition, data: JSON.parse(JSON.stringify(definition.data)),
     setData(value) { Object.assign(this.data, value) },

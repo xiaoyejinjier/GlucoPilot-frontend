@@ -179,30 +179,48 @@
     <view class="stats-entry-arrow" aria-hidden="true"></view>
   </view>
 
-  <view
-    wx:if="{{devicePickerVisible}}"
-    class="device-picker-mask"
-    catchtap="closeDevicePicker"
-    catchtouchmove="noop">
+  <view wx:if="{{devicePickerVisible}}" class="device-picker-root">
+    <view
+      class="device-picker-mask"
+      catchtap="closeDevicePicker"
+      catchtouchmove="noop"></view>
     <view class="device-picker-panel" catchtap="noop">
       <view class="device-picker-head">
         <text class="device-picker-title">{{i18n.t("切换设备", locale)}}</text>
         <text class="device-picker-close ui-interactive" catchtap="closeDevicePicker" hover-class="ui-pressed" hover-start-time="0" hover-stay-time="90">{{i18n.t("关闭", locale)}}</text>
       </view>
-      <text class="device-picker-hint">{{i18n.t("上下滑动，松手即选中", locale)}}</text>
-      <picker-view
-        class="device-picker-wheel"
-        value="{{devicePickerIndex}}"
-        indicator-style="height: 72rpx;"
-        bindchange="onDevicePickerChange"
-        bindpickend="onDevicePickerChange">
-        <picker-view-column>
+      <text class="device-picker-hint">{{i18n.t("上下滑动，松手对齐；点击确认", locale)}}</text>
+      <view class="device-picker-wheel">
+        <view class="device-picker-indicator" aria-hidden="true"></view>
+        <view class="device-picker-fade device-picker-fade-top" aria-hidden="true"></view>
+        <view class="device-picker-fade device-picker-fade-bottom" aria-hidden="true"></view>
+        <scroll-view
+          class="device-picker-list"
+          type="list"
+          scroll-y="{{true}}"
+          enhanced="{{true}}"
+          bounces="{{false}}"
+          show-scrollbar="{{false}}"
+          bindscroll="onDevicePickerScroll"
+          binddragend="onDevicePickerDragEnd"
+          bindscrollend="onDevicePickerScrollEnd">
+          <view class="device-picker-spacer" aria-hidden="true"></view>
           <view
             wx:for="{{devicePickerOptions}}"
             wx:key="deviceId"
-            class="device-picker-item">{{i18n.t((item.deviceName), locale)}}</view>
-        </picker-view-column>
-      </picker-view>
+            id="device-picker-item-{{index}}"
+            class="device-picker-item ui-interactive {{devicePickerFocusId === item.deviceId ? 'is-focus' : ''}} {{devicePickerSelectedId === item.deviceId ? 'is-selected' : ''}}"
+            data-device-id="{{item.deviceId}}"
+            data-index="{{index}}"
+            catchtap="onDevicePickerItemTap"
+            hover-class="ui-pressed"
+            hover-start-time="0"
+            hover-stay-time="90">
+            <text class="device-picker-item-text">{{i18n.t((item.deviceName), locale)}}</text>
+          </view>
+          <view class="device-picker-spacer" aria-hidden="true"></view>
+        </scroll-view>
+      </view>
     </view>
   </view>
 </view>

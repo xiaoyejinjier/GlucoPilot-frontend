@@ -324,21 +324,28 @@
   padding: 20rpx;
   box-sizing: border-box;
 }
-.device-picker-mask {
+.device-picker-root {
   position: fixed;
   left: 0;
   right: 0;
   top: 0;
   bottom: 0;
   z-index: 1200;
+}
+.device-picker-mask {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
   background: rgba(17, 24, 39, 0.28);
 }
 .device-picker-panel {
   position: absolute;
   top: 18%;
   right: 0;
-  bottom: 22%;
-  width: 260rpx;
+  width: 320rpx;
+  max-height: 70%;
   padding: 20rpx 16rpx 24rpx;
   border-radius: 24rpx 0 0 24rpx;
   background: #fff;
@@ -346,6 +353,7 @@
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
+  z-index: 1;
 }
 .device-picker-head {
   display: flex;
@@ -372,23 +380,75 @@
   line-height: 1.4;
 }
 .device-picker-wheel {
-  flex: 1;
+  position: relative;
   width: 100%;
-  min-height: 240rpx;
+  height: 360rpx;
+  overflow: hidden;
+}
+.device-picker-indicator {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 144rpx;
+  height: 72rpx;
+  border-radius: 16rpx;
+  background: rgba(39, 112, 207, 0.1);
+  border: 1rpx solid rgba(39, 112, 207, 0.18);
+  box-sizing: border-box;
+  pointer-events: none;
+  z-index: 2;
+}
+.device-picker-fade {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 96rpx;
+  z-index: 3;
+  pointer-events: none;
+}
+.device-picker-fade-top {
+  top: 0;
+  background: linear-gradient(180deg, #fff 10%, rgba(255, 255, 255, 0));
+}
+.device-picker-fade-bottom {
+  bottom: 0;
+  background: linear-gradient(0deg, #fff 10%, rgba(255, 255, 255, 0));
+}
+.device-picker-list {
+  width: 100%;
+  height: 360rpx;
+}
+.device-picker-spacer {
+  height: 144rpx;
 }
 .device-picker-item {
   display: flex;
   align-items: center;
   justify-content: center;
   height: 72rpx;
-  padding: 0 8rpx;
-  color: var(--ink);
-  font-size: 26rpx;
+  padding: 0 12rpx;
+  color: #8b949e;
+  box-sizing: border-box;
+}
+.device-picker-item-text {
+  max-width: 100%;
+  color: inherit;
+  font-size: 24rpx;
   font-weight: 600;
+  line-height: 72rpx;
   text-align: center;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.device-picker-item.is-focus {
+  color: var(--ink);
+}
+.device-picker-item.is-focus .device-picker-item-text {
+  font-size: 28rpx;
+}
+.device-picker-item.is-selected {
+  color: var(--brand);
 }
 .vital-empty {
   margin-top: 12rpx;

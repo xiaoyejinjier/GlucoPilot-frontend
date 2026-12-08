@@ -149,7 +149,8 @@ Page({
     devicePickerVisible: false,
     devicePickerMode: 'glucose',
     devicePickerOptions: [],
-    devicePickerIndex: [0],
+    devicePickerSelectedId: '',
+    devicePickerFocusId: '',
     metricChartIndex: 0,
     metricChartTitle: '今日血糖折线图',
     metricChartLabel: '血糖',
@@ -401,20 +402,155 @@ Page({
       })
   },
 
+  devicePickerItemHeightPx() {
+    if (this._devicePickerItemPx) return this._devicePickerItemPx
+    const info = (wx.getWindowInfo && wx.getWindowInfo()) || wx.getSystemInfoSync() || {}
+    const width = Number(info.windowWidth) || 375
+    this._devicePickerItemPx = width / 750 * 72
+    return this._devicePickerItemPx
+  },
+
+  clearDevicePickerTimers() {
+    if (this._devicePickerFocusTimer) {
+      clearTimeout(this._devicePickerFocusTimer)
+      this._devicePickerFocusTimer = null
+    }
+    if (this._devicePickerSnapTimer) {
+      clearTimeout(this._devicePickerSnapTimer)
+      this._devicePickerSnapTimer = null
+    }
+    if (this._devicePickerSnapUnlockTimer) {
+      clearTimeout(this._devicePickerSnapUnlockTimer)
+      this._devicePickerSnapUnlockTimer = null
+    }
+  },
+
+  /** enhanced scroll-view 用节点 scrollTo，才能真正松手吸附。 */
+  scrollDevicePickerTo(scrollTop, animated, callback) {
+    const nextTop = Math.max(0, Number(scrollTop) || 0)
+    this._devicePickerSnapping = true
+    this._devicePickerLastScrollTop = nextTop
+    const done = () => {
+      if (this._devicePickerSnapUnlockTimer) clearTimeout(this._devicePickerSnapUnlockTimer)
+      this._devicePickerSnapUnlockTimer = setTimeout(() => {
+        this._devicePickerSnapUnlockTimer = null
+        this._devicePickerSnapping = false
+        if (callback) callback(nextTop)
+      }, animated ? 260 : 40)
+    }
+    wx.createSelectorQuery().in(this).select('.device-picker-list').node().exec((res) => {
+      const node = res && res[0] && res[0].node
+      if (node && typeof node.scrollTo === 'function') {
+        node.scrollTo({ top: nextTop, animated: !!animated })
+      }
+      done()
+    })
+  },
+
+  resolveDevicePickerIndex(scrollTop) {
+    const itemPx = this.devicePickerItemHeightPx()
+    const list = this.data.devicePickerOptions || []
+    if (!list.length || !itemPx) return 0
+    return Math.max(0, Math.min(list.length - 1, Math.round(Number(scrollTop || 0) / itemPx)))
+  },
+
+  resolveDevicePickerFocus(scrollTop) {
+    const list = this.data.devicePickerOptions || []
+    const index = this.resolveDevicePickerIndex(scrollTop)
+    const focusId = String((list[index] && list[index].deviceId) || '')
+    if (!focusId || focusId === String(this.data.devicePickerFocusId || '')) return index
+    this.setData({ devicePickerFocusId: focusId })
+    return index
+  },
+
+  /** 实测校正行高，并把中间框对准文字正中。 */
+  calibrateDevicePickerMetrics(index) {
+    return new Promise((resolve) => {
+      const query = wx.createSelectorQuery().in(this)
+      query.select('.device-picker-item').boundingClientRect()
+      query.select('.device-picker-indicator').boundingClientRect()
+      query.select('#device-picker-item-' + index).boundingClientRect()
+      query.select('.device-picker-list').scrollOffset()
+      query.exec((res) => {
+        const item = res && res[0]
+        const indicator = res && res[1]
+        const focusItem = res && res[2]
+        const scroll = res && res[3]
+        if (item && item.height > 0) this._devicePickerItemPx = item.height
+        if (!indicator || !focusItem || !scroll) {
+          resolve(false)
+          return
+        }
+        const delta = (focusItem.top + focusItem.height / 2) - (indicator.top + indicator.height / 2)
+        if (Math.abs(delta) < 0.6) {
+          resolve(true)
+          return
+        }
+        this.scrollDevicePickerTo(scroll.scrollTop + delta, true, () => resolve(true))
+      })
+    })
+  },
+
+  scheduleDevicePickerSnap(scrollTop) {
+    if (this._devicePickerSnapping) return
+    const top = scrollTop == null ? this._devicePickerLastScrollTop : scrollTop
+    if (this._devicePickerSnapTimer) clearTimeout(this._devicePickerSnapTimer)
+    this._devicePickerSnapTimer = setTimeout(() => {
+      this._devicePickerSnapTimer = null
+      if (this._devicePickerSnapping || !this.data.devicePickerVisible) return
+      this.snapDevicePickerToNearest(top)
+    }, 80)
+  },
+
+  /** 滚动停稳后吸附到最近一项，避免停在两格中间。 */
+  snapDevicePickerToNearest(scrollTop) {
+    if (this._devicePickerSnapping) return
+    const list = this.data.devicePickerOptions || []
+    if (!list.length) return
+    const currentTop = Number(scrollTop == null ? this._devicePickerLastScrollTop : scrollTop) || 0
+    const itemPx = this.devicePickerItemHeightPx()
+    const index = this.resolveDevicePickerIndex(currentTop)
+    const focusId = String((list[index] && list[index].deviceId) || '')
+    const targetTop = index * itemPx
+    if (focusId && focusId !== String(this.data.devicePickerFocusId || '')) {
+      this.setData({ devicePickerFocusId: focusId })
+    }
+    const finish = () => {
+      this.calibrateDevicePickerMetrics(index)
+    }
+    if (Math.abs(currentTop - targetTop) < 0.8) {
+      finish()
+      return
+    }
+    this.scrollDevicePickerTo(targetTop, true, finish)
+  },
+
   showDevicePicker(mode, options, selectedDeviceId) {
     const list = (options || []).filter((device) => device && device.deviceId)
     if (!list.length) {
       wx.showToast({ title: this.labelText('暂无可用设备'), icon: 'none' })
       return
     }
-    let index = list.findIndex((device) => String(device.deviceId) === String(selectedDeviceId || ''))
+    const selectedId = String(selectedDeviceId || '')
+    let index = list.findIndex((device) => String(device.deviceId) === selectedId)
     if (index < 0) index = 0
+    const focusId = String(list[index].deviceId || '')
+    this._devicePickerLastScrollTop = index * this.devicePickerItemHeightPx()
+    this.clearDevicePickerTimers()
+    this._devicePickerSnapping = false
     this.setData({
       devicePickerVisible: true,
       devicePickerMode: mode,
       devicePickerOptions: list,
-      devicePickerIndex: [index]
-    }, () => this.scheduleMetricRotation())
+      devicePickerSelectedId: selectedId && list.some((device) => String(device.deviceId) === selectedId) ? selectedId : '',
+      devicePickerFocusId: focusId
+    }, () => {
+      // 先滚到目标项，再按真实布局把框对准文字中心。
+      this.scrollDevicePickerTo(this._devicePickerLastScrollTop, false, () => {
+        this.calibrateDevicePickerMetrics(index)
+      })
+      this.scheduleMetricRotation()
+    })
   },
 
   applyPickedDevice(mode, deviceId) {
@@ -422,10 +558,7 @@ Page({
     if (!id) return
     if (mode === 'vital') {
       if (id === String(this.data.vitalSelectedDeviceId || '')) return
-      this.setData({ vitalSelectedDeviceId: id }, () => {
-        this.loadVitalSummary(true)
-        this.loadMetricTrends(true)
-      })
+      this.setData({ vitalSelectedDeviceId: id }, () => this.loadVitalSummary(true))
       return
     }
     if (id === String(this.data.glucoseSelectedDeviceId || '')) return
@@ -455,6 +588,8 @@ Page({
   },
 
   closeDevicePicker() {
+    this.clearDevicePickerTimers()
+    this._devicePickerSnapping = false
     if (!this.data.devicePickerVisible) return
     this.setData({ devicePickerVisible: false }, () => {
       this.scheduleMetricRotation()
@@ -462,14 +597,50 @@ Page({
     })
   },
 
-  onDevicePickerChange(e) {
-    const indexes = (e && e.detail && e.detail.value) || [0]
-    const index = Number(indexes[0]) || 0
-    const options = this.data.devicePickerOptions || []
-    const picked = options[index]
-    this.setData({ devicePickerIndex: [index] })
-    if (!picked || !picked.deviceId) return
-    this.applyPickedDevice(this.data.devicePickerMode, picked.deviceId)
+  onDevicePickerScroll(e) {
+    const scrollTop = e && e.detail ? Number(e.detail.scrollTop || 0) : 0
+    this._devicePickerLastScrollTop = scrollTop
+    if (this._devicePickerSnapping) return
+    if (this._devicePickerFocusTimer) clearTimeout(this._devicePickerFocusTimer)
+    this._devicePickerFocusTimer = setTimeout(() => {
+      this._devicePickerFocusTimer = null
+      this.resolveDevicePickerFocus(this._devicePickerLastScrollTop)
+    }, 16)
+    // 惯性停稳后也会停 scroll，用短防抖实现可靠松手吸附。
+    this.scheduleDevicePickerSnap(scrollTop)
+  },
+
+  onDevicePickerDragEnd(e) {
+    if (this._devicePickerSnapping) return
+    const scrollTop = e && e.detail && e.detail.scrollTop != null
+      ? Number(e.detail.scrollTop)
+      : this._devicePickerLastScrollTop
+    this.scheduleDevicePickerSnap(scrollTop)
+  },
+
+  onDevicePickerScrollEnd(e) {
+    if (this._devicePickerSnapping) return
+    const scrollTop = e && e.detail && e.detail.scrollTop != null
+      ? Number(e.detail.scrollTop)
+      : this._devicePickerLastScrollTop
+    this.scheduleDevicePickerSnap(scrollTop)
+  },
+
+  /** 点选设备后立即切换并关闭面板；滑动松手吸附到最近一项。 */
+  onDevicePickerItemTap(e) {
+    const deviceId = String((e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.deviceId) || '')
+    if (!deviceId) return
+    const mode = this.data.devicePickerMode
+    this.clearDevicePickerTimers()
+    this.setData({
+      devicePickerSelectedId: deviceId,
+      devicePickerFocusId: deviceId,
+      devicePickerVisible: false
+    }, () => {
+      this.applyPickedDevice(mode, deviceId)
+      this.scheduleMetricRotation()
+      this.scheduleChartDraw(this.data.nodes)
+    })
   },
 
   reloadGlucoseForDevice() {
