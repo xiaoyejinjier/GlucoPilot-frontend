@@ -6,7 +6,8 @@ const {
   fetchGlucoseRecords,
   fetchGlucoseDeviceDay,
   fetchMyDevices,
-  fetchVitalsSummary
+  fetchVitalsSummary,
+  fetchVitalTrends
 } = require('../../services/api')
 
 const VITAL_METRIC_LABELS = {
@@ -107,6 +108,9 @@ const { applyDisplayToCurrentPage, getTheme, getDisplaySettings } = require('../
 const { getNodeRecordWindow, getRecordWindowHint } = require('../../utils/record-window')
 const { hasMeasuredGlucose, getRecommendedPrediction, getChartPointDetails, drawPredictionSeries,
   PREDICTION_COLOR, getTouchPosition, findChartPoint } = require('../../utils/glucose-chart')
+const { METRIC_CHARTS, buildMetricSlides } = require('../../utils/vital-line-chart')
+
+const METRIC_ROTATION_MS = 4000
 
 const HUNGER_LEVEL_TEXT = ['', '饱腹', '一般', '微饿']
 
@@ -145,18 +149,28 @@ Page({
     devicePickerVisible: false,
     devicePickerMode: 'glucose',
     devicePickerOptions: [],
-    devicePickerIndex: [0]
+    devicePickerIndex: [0],
+    metricChartIndex: 0,
+    metricChartTitle: '今日血糖折线图',
+    metricChartLabel: '血糖',
+    metricSlides: buildMetricSlides(),
+    metricTrendStatus: 'loading',
+    chartPageVisible: false
   },
 
   onShow() {
     this._visible = true
     const app = getApp()
     if (typeof app.checkLogin === 'function' && !app.checkLogin()) { this._visible = false; return }
+    const accountChanged = this._metricAccount !== getToken()
+    this._metricAccount = getToken()
     this.setData({
+      ...(accountChanged ? { vitalSelectedDeviceId: '', vitalMetrics: [], metricSlides: buildMetricSlides() } : {}),
       navigationGuideVisible: !!(app.getNavigationGuideToken && app.getNavigationGuideToken()),
       // 每次进入先回到最新汇览数据源，避免上次选中空设备后曲线一直空白。
       glucoseSelectedDeviceId: '',
-      devicePickerVisible: false
+      devicePickerVisible: false,
+      chartPageVisible: true
     })
     if (typeof this.getTabBar === 'function' && this.getTabBar()) {
       this.getTabBar().setData({ selected: 0 })
@@ -167,6 +181,8 @@ Page({
     this.loadData()
     this.refreshBoundDevices()
     this.syncTodayFromServer()
+    this.loadMetricTrends(true)
+    this.scheduleMetricRotation()
     if (this.data.recordPageIndex === 1) this.loadVitalSummary()
     this.startRecordWindowTimer()
   },
@@ -174,16 +190,19 @@ Page({
   onReady() {
     if (this.getTabBar && this.getTabBar() && this.getTabBar().refreshGuide) this.getTabBar().refreshGuide()
     if (this.data.recordPageIndex === 0) this.scheduleChartDraw(this.data.nodes)
+    this.scheduleMetricRotation()
   },
 
   onNavigationGuideComplete() {
     this.setData({ navigationGuideVisible: false }, () => {
       if (this.data.recordPageIndex === 0) this.scheduleChartDraw(this.data.nodes)
+      this.scheduleMetricRotation()
     })
   },
 
   onHide() {
     this._visible = false
+    this.stopMetricCarousel()
     this._syncVersion = (this._syncVersion || 0) + 1
     this._chartGeometry = null
     this._chartTouch = null
@@ -194,6 +213,7 @@ Page({
 
   onUnload() {
     this._visible = false
+    this.stopMetricCarousel()
     this._syncVersion = (this._syncVersion || 0) + 1
     this._chartGeometry = null
     this._chartTouch = null
@@ -246,6 +266,110 @@ Page({
 
   noop() {},
 
+  /** 轮播只在记录首屏可见且没有遮罩/触摸时运行，每次交互后重新等待4秒。 */
+  scheduleMetricRotation() {
+    this.cancelMetricRotation()
+    if (this._visible === false || this.data.recordPageIndex !== 0 || this._metricTouching
+      || this.data.noticeVisible || this.data.navigationGuideVisible || this.data.devicePickerVisible) return
+    const token = getToken(), date = getTodayKey()
+    this._metricTimer = setTimeout(() => {
+      this._metricTimer = null
+      if (this._visible === false || this._metricTouching || this.data.recordPageIndex !== 0
+        || token !== getToken() || date !== getTodayKey()
+        || this.data.noticeVisible || this.data.navigationGuideVisible || this.data.devicePickerVisible) return
+      this.changeMetricChart((this.data.metricChartIndex + 1) % (METRIC_CHARTS.length + 1))
+    }, METRIC_ROTATION_MS)
+  },
+
+  cancelMetricRotation() {
+    if (this._metricTimer) clearTimeout(this._metricTimer)
+    this._metricTimer = null
+  },
+
+  stopMetricCarousel() {
+    this.cancelMetricRotation()
+    this._metricTouching = false
+    this._metricSyncVersion = (this._metricSyncVersion || 0) + 1
+    this.setData({ chartPageVisible: false })
+  },
+
+  onMetricTouchStart() {
+    this._metricTouching = true
+    this._recordTouch = null
+    this.cancelMetricRotation()
+  },
+
+  onMetricTouchEnd(e) {
+    if (e && e.touches && e.touches.length > 0) return
+    this._metricTouching = false
+    this.scheduleMetricRotation()
+  },
+
+  onMetricSwiperChange(e) { this.changeMetricChart(Number(e.detail.current)) },
+  onMetricAnimationFinish() { this.scheduleMetricRotation() },
+
+  changeMetricChart(index) {
+    if (!Number.isInteger(index) || index < 0 || index > METRIC_CHARTS.length) return
+    const spec = METRIC_CHARTS[index - 1]
+    this.cancelChartDraw()
+    this._chartGeometry = null
+    this._chartTouch = null
+    this._chartTapVersion = (this._chartTapVersion || 0) + 1
+    this.setData({ metricChartIndex: index, metricChartTitle: spec ? spec.title : '今日血糖折线图',
+      metricChartLabel: spec ? spec.label : '血糖', chartSelection: null, selectedChartNodeId: '' }, () => {
+      if (index === 0) this.scheduleChartDraw(this.data.nodes)
+      this.scheduleMetricRotation()
+    })
+  },
+
+  onMetricDotTap(e) { this.changeMetricChart(Number(e.currentTarget.dataset.index)) },
+
+  /** 内层轮播停止事件冒泡；其余区域仍支持原先左右切换记录/体征页。 */
+  onRecordTouchStart(e) {
+    const touches = e.touches || []
+    this._recordTouch = touches.length === 1 ? gesturePosition(touches[0]) : null
+  },
+  onRecordTouchEnd(e) {
+    const start = this._recordTouch
+    this._recordTouch = null
+    const touches = e.changedTouches || []
+    const end = touches.length === 1 ? gesturePosition(touches[0]) : null
+    if (!start || !end || this.data.devicePickerVisible || this.data.noticeVisible) return
+    const dx = end.x - start.x, dy = end.y - start.y
+    if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return
+    this.onRecordSwiperChange({ detail: { current: dx < 0 ? 1 : 0 } })
+  },
+  onRecordTouchCancel() { this._recordTouch = null },
+  onViewAllMetrics() { this.onRecordSwiperChange({ detail: { current: 1 } }) },
+  onBackToRecords() { this.onRecordSwiperChange({ detail: { current: 0 } }) },
+  onRecordDotTap(e) { this.onRecordSwiperChange({ detail: { current: Number(e.currentTarget.dataset.index) } }) },
+
+  /** 日趋势一次加载供五张图复用；账号、日期、设备变化后旧响应不能回写。 */
+  loadMetricTrends(force) {
+    const token = getToken(), date = getTodayKey(), device = this.data.vitalSelectedDeviceId || ''
+    const key = token + '|' + date + '|' + device
+    if (!token) {
+      this._metricSyncVersion = (this._metricSyncVersion || 0) + 1
+      this.setData({ metricSlides: buildMetricSlides(), metricTrendStatus: 'ready' })
+      return Promise.resolve()
+    }
+    if (!force && key === this._metricCacheKey && this.data.metricTrendStatus === 'ready') return Promise.resolve()
+    if (!force && key === this._metricCacheKey && this.data.metricTrendStatus === 'loading' && this._metricRequest) return this._metricRequest
+    this._metricCacheKey = key
+    const version = (this._metricSyncVersion || 0) + 1
+    this._metricSyncVersion = version
+    this.setData({ metricSlides: buildMetricSlides(), metricTrendStatus: 'loading' })
+    const current = () => version === this._metricSyncVersion && this._visible !== false
+      && getToken() === token && getTodayKey() === date && (this.data.vitalSelectedDeviceId || '') === device
+    this._metricRequest = fetchVitalTrends(date, device || undefined).then(payload => {
+      if (current()) this.setData({ metricSlides: buildMetricSlides(payload), metricTrendStatus: 'ready' })
+    }).catch(() => {
+      if (current()) this.setData({ metricSlides: buildMetricSlides(), metricTrendStatus: 'error' })
+    })
+    return this._metricRequest
+  },
+  onRetryMetricTrends() { return this.loadMetricTrends(true) },
+
   mapBoundDevicesFallback() {
     return (this._boundDevices || []).map((device) => ({
       deviceId: String(device.id || ''),
@@ -290,7 +414,7 @@ Page({
       devicePickerMode: mode,
       devicePickerOptions: list,
       devicePickerIndex: [index]
-    })
+    }, () => this.scheduleMetricRotation())
   },
 
   applyPickedDevice(mode, deviceId) {
@@ -298,7 +422,10 @@ Page({
     if (!id) return
     if (mode === 'vital') {
       if (id === String(this.data.vitalSelectedDeviceId || '')) return
-      this.setData({ vitalSelectedDeviceId: id }, () => this.loadVitalSummary(true))
+      this.setData({ vitalSelectedDeviceId: id }, () => {
+        this.loadVitalSummary(true)
+        this.loadMetricTrends(true)
+      })
       return
     }
     if (id === String(this.data.glucoseSelectedDeviceId || '')) return
@@ -329,7 +456,10 @@ Page({
 
   closeDevicePicker() {
     if (!this.data.devicePickerVisible) return
-    this.setData({ devicePickerVisible: false })
+    this.setData({ devicePickerVisible: false }, () => {
+      this.scheduleMetricRotation()
+      this.scheduleChartDraw(this.data.nodes)
+    })
   },
 
   onDevicePickerChange(e) {
@@ -474,6 +604,7 @@ Page({
     this._chartTapVersion = (this._chartTapVersion || 0) + 1
     this.cancelChartDraw()
     this.setData({ noticeVisible: visible }, () => {
+      this.scheduleMetricRotation()
       if (!visible && this._visible !== false && this.data.recordPageIndex === 0) {
         this.scheduleChartDraw(this.data.nodes)
       }
@@ -492,6 +623,7 @@ Page({
       chartSelection: null,
       selectedChartNodeId: ''
     }, () => {
+      this.scheduleMetricRotation()
       if (recordPageIndex === 1) {
         this.loadVitalSummary()
         return
@@ -524,7 +656,7 @@ Page({
     this.setData({ vitalLoading: true, vitalLoadFailed: false })
     return fetchVitalsSummary(recordDate, selectedDeviceId || undefined)
       .then((payload) => {
-        if (syncVersion !== this._vitalSyncVersion || this._visible === false || getToken() !== token) return
+        if (syncVersion !== this._vitalSyncVersion || this._visible === false || getToken() !== token || recordDate !== getTodayKey()) return
         const metrics = Array.isArray(payload.metrics) ? payload.metrics.map(mapVitalMetric) : []
         const devices = (payload.devices || []).map((device) => {
           const category = String(device.deviceCategory || '').toUpperCase()
@@ -535,16 +667,19 @@ Page({
             categoryLabel: DEVICE_CATEGORY_LABELS[category] || category || '设备'
           }
         })
+        const nextDeviceId = payload.selectedDeviceId ? String(payload.selectedDeviceId) : ''
         this.setData({
           vitalMetrics: metrics,
           vitalDeviceOptions: devices,
-          vitalSelectedDeviceId: payload.selectedDeviceId ? String(payload.selectedDeviceId) : '',
+          vitalSelectedDeviceId: nextDeviceId,
           vitalLoading: false,
           vitalLoadFailed: false
+        }, () => {
+          if (nextDeviceId !== selectedDeviceId) this.loadMetricTrends(true)
         })
       })
       .catch((err) => {
-        if (syncVersion !== this._vitalSyncVersion || this._visible === false) return
+        if (syncVersion !== this._vitalSyncVersion || this._visible === false || getToken() !== token || recordDate !== getTodayKey()) return
         this.setData({ vitalMetrics: [], vitalLoading: false, vitalLoadFailed: true })
         if (err && err.code !== 40100) console.warn('加载体征汇总失败', err)
       })
@@ -688,8 +823,9 @@ Page({
   },
 
   scheduleChartDraw(nodes, retryCount) {
-    // canvas 已常驻挂载，提醒/切页/切换设备时仍可离屏绘制，不再因 wx:if 拆掉节点。
-    if (this._visible === false) return
+    // Canvas节点保持挂载，只在首屏血糖项绘制；切换时通过版本号取消旧回调。
+    if (this._visible === false || this.data.metricChartIndex !== 0 || this.data.recordPageIndex !== 0
+      || this.data.noticeVisible || this.data.navigationGuideVisible || this.data.devicePickerVisible) return
     this._chartGeometry = null
     this._pendingChartNodes = nodes || this._pendingChartNodes || this.data.nodes || []
     this.cancelChartDraw()
@@ -730,6 +866,8 @@ Page({
     if (this._displayRecordDate !== getTodayKey()) {
       this.loadData()
       this.syncTodayFromServer()
+      this.loadMetricTrends(true)
+      this.scheduleMetricRotation()
       return
     }
     const now = new Date()
@@ -743,10 +881,14 @@ Page({
   },
 
   drawChart(nodes, drawVersion = this._chartDrawVersion, retryCount = 0) {
-    if (drawVersion !== this._chartDrawVersion || this._visible === false) return
+    if (drawVersion !== this._chartDrawVersion || this._visible === false
+      || this.data.metricChartIndex !== 0 || this.data.recordPageIndex !== 0
+      || this.data.noticeVisible || this.data.navigationGuideVisible || this.data.devicePickerVisible) return
     const query = wx.createSelectorQuery().in(this)
     query.select('#glucoseChart').fields({ node: true, size: true }).exec(res => {
-      if (drawVersion !== this._chartDrawVersion || this._visible === false) return
+      if (drawVersion !== this._chartDrawVersion || this._visible === false
+        || this.data.metricChartIndex !== 0 || this.data.recordPageIndex !== 0
+        || this.data.noticeVisible || this.data.navigationGuideVisible || this.data.devicePickerVisible) return
       if (!res[0] || !res[0].node || !res[0].width || !res[0].height) {
         if (retryCount < 5) this.scheduleChartDraw(nodes, retryCount + 1)
         return

@@ -2434,3 +2434,17 @@ SN：	SN:\s
 当前按所选设备同步快照查看。	Viewing the selected device sync snapshot.
 仅筛选血糖快照，与下方体征设备互不影响。	Filters glucose snapshots only; vitals devices below are separate.
 仅筛选下方体征，与血糖设备互不影响。	Filters vitals only; glucose devices above are separate.
+今日血糖折线图	Today's glucose trend
+今日心率折线图	Today's heart rate
+今日睡眠折线图	Today's sleep duration
+今日血氧折线图	Today's oxygen saturation
+今日血压折线图	Today's blood pressure
+今日体重折线图	Today's weight
+查看全部指标	View all metrics
+返回今日记录	Back to daily records
+暂无今日测量数据	No measurements today
+正在加载指标…	Loading metrics...
+指标加载失败，请重试	Unable to load metrics. Please retry.
+当日测量	Today's measurements
+收缩压	Systolic
+舒张压	Diastolic

@@ -2,6 +2,7 @@
   "navigationBarTitleText": "今日记录",
   "disableScroll": true,
   "usingComponents": {
+    "vital-line-chart": "/components/vital-line-chart/vital-line-chart",
     "app-icon": "/components/icon/icon",
     "glucose-alert-reminder": "/components/glucose-alert-reminder/glucose-alert-reminder"
   }

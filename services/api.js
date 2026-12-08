@@ -612,6 +612,13 @@ function fetchVitalsSummary(date, deviceId) {
   }))
 }
 
+/** 当天多指标真实时间序列，一次请求供轮播复用，设备ID保持字符串精度。 */
+function fetchVitalTrends(date, deviceId) {
+  const query = { date }
+  if (deviceId != null && deviceId !== '') query.deviceId = String(deviceId)
+  return get('/vitals/trends', query, { auth: true })
+}
+
 /**
  * 统计页按设备聚合当日体征。
  * @param {string} date
@@ -914,6 +921,7 @@ module.exports = {
   pullDeviceCloud,
   fetchVitalsSummary,
   fetchVitalsDay,
+  fetchVitalTrends,
   createSimDeviceAndSync,
   syncMockGlucose,
   defaultMockReadings,

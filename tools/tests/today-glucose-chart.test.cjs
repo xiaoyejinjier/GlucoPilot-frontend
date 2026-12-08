@@ -19,7 +19,12 @@ function createPage(options = {}) {
   const dependencies = {
     '../../utils/locales/en': require('../../utils/locales/en'),
     '../../utils/constants': { GLUCOSE_NODES, getGlucoseStatus }, '../../utils/glucose-chart': chart,
+    '../../utils/vital-line-chart': require('../../utils/vital-line-chart'),
     '../../services/api': {
+      fetchVitalTrends: async () => ({ metrics: [] }),
+      fetchVitalsSummary: async () => ({ metrics: [], devices: [] }),
+      fetchGlucoseDeviceDay: async () => ({ nodes: [], deviceOptions: [] }),
+      fetchMyDevices: async () => [],
       fetchDayBoard: async () => options.board ? options.board() : { nodes: [] },
       fetchDayMeals: async () => options.meals ? options.meals() : { meals: [] },
       fetchGlucoseRecords: async (query) => {
@@ -80,7 +85,7 @@ function tap(page, touch) {
   page.onChartTouchEnd({ changedTouches: [touch] })
 }
 
-test('提醒弹窗移除原生Canvas且取消旧绘图和触摸，关闭后按最新节点恢复', () => {
+test('提醒弹窗停放原生Canvas且取消旧绘图和触摸，关闭后按最新节点恢复', () => {
   const { page, calls, render } = createPage({ records: { before_breakfast: measured() }, deferDraw: true })
   render()
   const oldDraw = calls.drawCallbacks[0]
@@ -103,8 +108,9 @@ test('提醒弹窗移除原生Canvas且取消旧绘图和触摸，关闭后按�
   assert.ok(page._chartGeometry)
   const template = fs.readFileSync(path.join(directory, 'ai.wxml'), 'utf8')
   assert.ok(template.includes('bind:visibilitychange="onReminderVisibilityChange"'))
-  assert.ok(template.includes('<view wx:if="{{noticeVisible || navigationGuideVisible}}" class="chart-canvas"></view>'))
-  assert.ok(template.includes('<canvas wx:else'))
+  assert.ok(template.includes('chart-canvas-parked'))
+  assert.ok(template.includes('noticeVisible || navigationGuideVisible || devicePickerVisible'))
+  assert.equal((template.match(/id="glucoseChart"/g) || []).length, 1)
 })
 
 test('首次进入引导期间Canvas不穿透，完成后恢复绘图且提醒弹窗仍可独立阻止绘制', () => {
@@ -189,7 +195,7 @@ test('曲线保留六实测横轴，进度按九时段包含正餐', () => {
   assert.equal(page._chartGeometry.points.length, 6)
   assert.equal(page._chartGeometry.points.filter((point) => point.has).length, 1)
   assert.equal(page._chartGeometry.points.some((point) => point.nodeId === 'breakfast'), false)
-  assert.equal('predictionPoints' in page._chartGeometry, false)
+  assert.equal(page._chartGeometry.predictionPoints.length, 0)
   assert.equal(page.data.recordCount, 2)
   assert.equal(page.data.glucoseTotalNodes, 9)
 })
@@ -214,7 +220,7 @@ test('mmol/L画在最高纵轴刻度上方，六刻度曲线仍保留完整九�
   }
   assert.ok(template.includes('wx:for="{{nodes}}"'))
   assert.ok(template.includes('bindtap="onNodeTap"'))
-  assert.ok(template.includes('bindtap="onAddDevice"'))
+  assert.ok(template.includes('bindtap="onDeviceEntryTap"'))
   const styles = fs.readFileSync(path.join(directory, 'ai.wxss'), 'utf8')
   assert.match(styles, /\.chart-canvas\s*\{[^}]*height: 220rpx/)
   assert.match(styles, /\.node\s*\{[^}]*min-height: 140rpx/)
