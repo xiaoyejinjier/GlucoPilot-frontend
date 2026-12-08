@@ -2413,8 +2413,8 @@ SN：	SN:\s
 参考 ≥95	Ref ≥95
 参考 7–9	Ref 7–9
 暂无可用设备	No devices available
-上下滑动，松手即选中	Scroll, release to select
 切换设备	Switch device
+上下滑动，松手对齐；点击确认	Scroll to snap, tap to confirm
 该设备今日暂无血糖快照	No glucose snapshot for this device today
 血糖九时段	Glucose time slots
 其它体征	Other vitals
@@ -2464,3 +2464,17 @@ SN：	SN:\s
 暂无字段	No data fields
 推荐吃法预测日均值	Recommended-pattern daily average
 预测按当天已保存的三餐推荐值取平均；不足三餐按已有值计算，不计入实测统计。	Prediction averages the recommended values of the day's saved meals; with fewer than three meals it uses available values and is not counted as measured data.
+今日血糖折线图	Today's glucose trend
+今日心率折线图	Today's heart rate
+今日睡眠折线图	Today's sleep duration
+今日血氧折线图	Today's oxygen saturation
+今日血压折线图	Today's blood pressure
+今日体重折线图	Today's weight
+查看全部指标	View all metrics
+返回今日记录	Back to daily records
+暂无今日测量数据	No measurements today
+正在加载指标…	Loading metrics...
+指标加载失败，请重试	Unable to load metrics. Please retry.
+当日测量	Today's measurements
+收缩压	Systolic
+舒张压	Diastolic

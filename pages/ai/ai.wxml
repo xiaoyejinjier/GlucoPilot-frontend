@@ -2,32 +2,53 @@
 <view class="page record-page" style="{{displayStyle}}">
   <glucose-alert-reminder nodes="{{nodes}}" social-counts="{{informationCounts}}" bind:visibilitychange="onReminderVisibilityChange"></glucose-alert-reminder>
 
-  <swiper
-    class="record-swiper"
-    current="{{recordPageIndex}}"
-    bindchange="onRecordSwiperChange"
-    duration="280"
-    easing-function="easeOutCubic">
-    <swiper-item>
-      <view class="record-pane">
+  <view class="record-swiper" bindtouchstart="onRecordTouchStart" bindtouchend="onRecordTouchEnd" bindtouchcancel="onRecordTouchCancel">
+      <scroll-view scroll-y class="record-pane {{recordPageIndex !== 0 ? 'record-pane-hidden' : ''}}">
         <view class="card glucose-chart-card">
           <view class="section-title">
-            <text>{{i18n.t("今日血糖曲线图", locale)}}</text>
-            <text class="tag tag-ok">{{i18n.t("已记 " + (recordCount) + "/" + (glucoseTotalNodes), locale)}}</text>
+            <text>{{i18n.t(metricChartTitle, locale)}}</text>
+            <text wx:if="{{metricChartIndex === 0}}" class="tag tag-ok">{{i18n.t("已记 " + (recordCount) + "/" + (glucoseTotalNodes), locale)}}</text>
+            <text wx:else class="metric-unit">{{metricSlides[metricChartIndex - 1].unit}}</text>
           </view>
+          <swiper class="metric-chart-swiper" current="{{metricChartIndex}}" circular duration="280"
+            bindchange="onMetricSwiperChange" bindanimationfinish="onMetricAnimationFinish"
+            catchtouchstart="onMetricTouchStart" catchtouchend="onMetricTouchEnd" catchtouchcancel="onMetricTouchEnd">
+            <swiper-item>
           <canvas
             type="2d"
             id="glucoseChart"
-            class="chart-canvas {{(noticeVisible || navigationGuideVisible || devicePickerVisible || recordPageIndex !== 0) ? 'chart-canvas-parked' : ''}}"
+            class="chart-canvas {{(noticeVisible || navigationGuideVisible || devicePickerVisible || recordPageIndex !== 0 || metricChartIndex !== 0) ? 'chart-canvas-parked' : ''}}"
             bindtouchstart="onChartTouchStart"
             bindtouchmove="onChartTouchMove"
             bindtouchend="onChartTouchEnd"
             bindtouchcancel="onChartTouchCancel"></canvas>
-          <view class="glucose-series-legend">
+            </swiper-item>
+            <swiper-item wx:for="{{metricSlides}}" wx:key="metricType">
+              <vital-line-chart chart="{{item}}" locale="{{locale}}" status="{{metricTrendStatus}}"
+                active="{{chartPageVisible && recordPageIndex === 0 && metricChartIndex === index + 1}}"
+                blocked="{{noticeVisible || navigationGuideVisible || devicePickerVisible}}"></vital-line-chart>
+            </swiper-item>
+          </swiper>
+          <view wx:if="{{metricChartIndex === 0}}" class="glucose-series-legend">
             <view class="glucose-series-item"><view class="glucose-series-line"></view><text>{{i18n.t("实测血糖", locale)}}</text></view>
             <view class="glucose-series-item"><view class="glucose-series-line predicted"></view><text>{{i18n.t("餐后预测 · 按推荐吃法", locale)}}</text></view>
           </view>
-          <view wx:if="{{chartSelection}}" class="chart-details {{chartSelection.status}}">
+          <view wx:else class="metric-trend-caption">
+            <view wx:if="{{metricChartIndex === 4}}" class="metric-bp-legend">
+              <text>{{i18n.t("收缩压", locale)}}</text><text>{{i18n.t("舒张压", locale)}}</text>
+            </view>
+            <text wx:else>{{i18n.t(metricChartLabel, locale)}}</text>
+            <text class="metric-source">{{metricSlides[metricChartIndex - 1].deviceName || i18n.t("当日测量", locale)}}</text>
+          </view>
+          <view class="metric-chart-footer">
+            <view class="metric-slide-dots">
+              <view class="metric-dot-hit" data-index="0" catchtap="onMetricDotTap" aria-role="button" aria-label="{{i18n.t('血糖', locale)}}"><view class="metric-slide-dot {{metricChartIndex === 0 ? 'on' : ''}}"></view></view>
+              <view wx:for="{{metricSlides}}" wx:key="metricType" class="metric-dot-hit" data-index="{{index + 1}}" catchtap="onMetricDotTap" aria-role="button" aria-label="{{i18n.t(item.label, locale)}}"><view class="metric-slide-dot {{metricChartIndex === index + 1 ? 'on' : ''}}"></view></view>
+            </view>
+            <button class="metric-all-link ui-interactive" catchtap="onViewAllMetrics">{{i18n.t("查看全部指标", locale)}}<text>›</text></button>
+          </view>
+          <button wx:if="{{metricChartIndex > 0 && metricTrendStatus === 'error'}}" class="metric-retry" catchtap="onRetryMetricTrends">{{i18n.t("重试", locale)}}</button>
+          <view wx:if="{{metricChartIndex === 0 && chartSelection}}" class="chart-details {{chartSelection.status}}">
             <view class="chart-details-heading">
               <text class="chart-details-name">{{i18n.t((chartSelection.nodeName), locale)}}</text>
               <text class="chart-details-close ui-interactive" bindtap="onCloseChartDetails" hover-class="ui-pressed" hover-start-time="0" hover-stay-time="90" hover-stop-propagation="{{true}}">{{i18n.t("收起", locale)}}</text>
@@ -93,11 +114,10 @@
             </view>
           </view>
         </view>
-      </view>
-    </swiper-item>
-    <swiper-item>
-      <view class="record-pane">
+      </scroll-view>
+      <scroll-view scroll-y class="record-pane {{recordPageIndex !== 1 ? 'record-pane-hidden' : ''}}">
         <view class="card vital-summary-card">
+          <button class="metric-back-link" bindtap="onBackToRecords">‹ {{i18n.t("返回今日记录", locale)}}</button>
           <view class="section-title record-section-heading">
             <text>{{i18n.t("今日其它体征", locale)}}</text>
             <text class="bind-device-link ui-interactive" bindtap="onDeviceEntryTap" aria-role="button" hover-class="ui-pressed" hover-start-time="0" hover-stay-time="90" hover-stop-propagation="{{true}}">{{i18n.t(hasBoundDevices ? "切换设备" : "绑定设备", locale)}}</text>
@@ -141,13 +161,12 @@
             </view>
           </block>
         </view>
-      </view>
-    </swiper-item>
-  </swiper>
+      </scroll-view>
+  </view>
 
   <view class="record-page-dots" aria-hidden="true">
-    <view class="record-page-dot {{recordPageIndex === 0 ? 'on' : ''}}"></view>
-    <view class="record-page-dot {{recordPageIndex === 1 ? 'on' : ''}}"></view>
+    <view data-index="0" bindtap="onRecordDotTap" class="record-page-dot {{recordPageIndex === 0 ? 'on' : ''}}"></view>
+    <view data-index="1" bindtap="onRecordDotTap" class="record-page-dot {{recordPageIndex === 1 ? 'on' : ''}}"></view>
   </view>
 
   <view class="stats-entry" bindtap="onOpenStats" hover-class="stats-entry-pressed"
@@ -160,30 +179,48 @@
     <view class="stats-entry-arrow" aria-hidden="true"></view>
   </view>
 
-  <view
-    wx:if="{{devicePickerVisible}}"
-    class="device-picker-mask"
-    catchtap="closeDevicePicker"
-    catchtouchmove="noop">
+  <view wx:if="{{devicePickerVisible}}" class="device-picker-root">
+    <view
+      class="device-picker-mask"
+      catchtap="closeDevicePicker"
+      catchtouchmove="noop"></view>
     <view class="device-picker-panel" catchtap="noop">
       <view class="device-picker-head">
         <text class="device-picker-title">{{i18n.t("切换设备", locale)}}</text>
         <text class="device-picker-close ui-interactive" catchtap="closeDevicePicker" hover-class="ui-pressed" hover-start-time="0" hover-stay-time="90">{{i18n.t("关闭", locale)}}</text>
       </view>
-      <text class="device-picker-hint">{{i18n.t("上下滑动，松手即选中", locale)}}</text>
-      <picker-view
-        class="device-picker-wheel"
-        value="{{devicePickerIndex}}"
-        indicator-style="height: 72rpx;"
-        bindchange="onDevicePickerChange"
-        bindpickend="onDevicePickerChange">
-        <picker-view-column>
+      <text class="device-picker-hint">{{i18n.t("上下滑动，松手对齐；点击确认", locale)}}</text>
+      <view class="device-picker-wheel">
+        <view class="device-picker-indicator" aria-hidden="true"></view>
+        <view class="device-picker-fade device-picker-fade-top" aria-hidden="true"></view>
+        <view class="device-picker-fade device-picker-fade-bottom" aria-hidden="true"></view>
+        <scroll-view
+          class="device-picker-list"
+          type="list"
+          scroll-y="{{true}}"
+          enhanced="{{true}}"
+          bounces="{{false}}"
+          show-scrollbar="{{false}}"
+          bindscroll="onDevicePickerScroll"
+          binddragend="onDevicePickerDragEnd"
+          bindscrollend="onDevicePickerScrollEnd">
+          <view class="device-picker-spacer" aria-hidden="true"></view>
           <view
             wx:for="{{devicePickerOptions}}"
             wx:key="deviceId"
-            class="device-picker-item">{{i18n.t((item.deviceName), locale)}}</view>
-        </picker-view-column>
-      </picker-view>
+            id="device-picker-item-{{index}}"
+            class="device-picker-item ui-interactive {{devicePickerFocusId === item.deviceId ? 'is-focus' : ''}} {{devicePickerSelectedId === item.deviceId ? 'is-selected' : ''}}"
+            data-device-id="{{item.deviceId}}"
+            data-index="{{index}}"
+            catchtap="onDevicePickerItemTap"
+            hover-class="ui-pressed"
+            hover-start-time="0"
+            hover-stay-time="90">
+            <text class="device-picker-item-text">{{i18n.t((item.deviceName), locale)}}</text>
+          </view>
+          <view class="device-picker-spacer" aria-hidden="true"></view>
+        </scroll-view>
+      </view>
     </view>
   </view>
 </view>
