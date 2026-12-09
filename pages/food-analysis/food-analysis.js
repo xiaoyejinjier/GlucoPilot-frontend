@@ -1,5 +1,5 @@
 const { analyzeMealPhoto, saveMealRecord, previewMealSuitability, fetchGlucoseRecords, fetchFoods } = require('../../services/api')
-const { buildDishGroups } = require('../../utils/meal-dish')
+const { buildMealComposition } = require('../../utils/meal-composition')
 const { getTodayKey, getRecords, saveRecord } = require('../../utils/storage')
 const { applyDisplayToCurrentPage } = require('../../utils/display')
 const { readShotImage, clearShotImage } = require('../../utils/shot')
@@ -42,7 +42,15 @@ const ADVICE_FALLBACK = {
   HIGH: '不建议食用，可换用升糖负担更低的食物',
   UNKNOWN: '信息不足，建议补充重量或改用食品库食物'
 }
-const EMPTY_TIER_COUNTS = { LOW: 0, MODERATE: 0, HIGH: 0, UNKNOWN: 0 }
+
+// 饮食建议的「空状态」：预览重置、请求失败、无可用建议时统一回填，避免残留上一次的结论
+function emptyDietState() {
+  return {
+    dietBasisOpen: false,
+    diet: { leadText: '', actionText: '', reasonText: '', noteText: '', ruleVersion: '', tone: '' },
+    dietStructures: []
+  }
+}
 
 Page({
   data: {
@@ -72,20 +80,20 @@ Page({
     preview: null,
     previewLoading: false,
     previewError: '',
-    tierCounts: { LOW: 0, MODERATE: 0, HIGH: 0, UNKNOWN: 0 },
-    analysisSub: '',
-    focusLines: [],
-    basisItems: [],
-    adviceItems: [],
-    adviceTitle: '逐项建议',
-    adviceToggleLabel: '',
-    adviceEmptyText: '添加食物后给出逐项建议',
-    adviceOpen: false,
-    ruleBasisOpen: false,
-    rateFilter: '',
-    foodListExpanded: false,
+    // 饮食建议：只展示 1 条主结论，依据折叠在卡内（次要建议不再展示，避免结论过多）
+    diet: { leadText: '', actionText: '', reasonText: '', noteText: '', ruleVersion: '', tone: '' },
+    dietBasisOpen: false,
+    dietStructures: [],
+    // 两层展示：食材营养表（去重）+ 菜品营养明细（含烹调油）
+    composition: null,
+    ingredientCards: [],
+    ingredientCount: 0,
+    ingredientLimited: false,
+    dishes: [],
+    dishCount: 0,
+    mealTotal: { valueText: '—', noteText: '' },
+    dishNamesText: '',
     foodsText: '',
-    foodNamesText: '',
     mealSummaryText: '等待识别',
     carbsG: null,
     caloriesKcal: null,
@@ -266,8 +274,8 @@ Page({
         // 份量快捷以识别克重为基准，后续改重量/换食物不改变基准（换食物时单独重置）
         baseWeight: item.weightG == null ? '' : String(item.weightG),
         userCorrected: false,
-        // 低置信项默认未确认，由用户逐项勾选后放行保存
-        confirmed: !item.needsConfirmation,
+        // 低置信项默认视为已确认，保存不打扰；用户取消勾选后才在保存前弹窗复核
+        confirmed: true,
         dishName: item.dishName || '',
         role: item.role || '',
         cookMethod: item.cookMethod || '',
@@ -287,8 +295,10 @@ Page({
         matchedCount: 0,
         estimatedCount: 0,
         model: (result && result.model) || '',
-        foodListExpanded: false
+        composition: (result && result.composition) || null
       }
+      // 每次重新识别都回到「菜品默认收起」的初始态
+      this._dishCollapsed = {}
       if (!items.length) {
         // 空结果独立成态：不伪造食物，也不允许保存
         this.setData({ ...base, items: [], phase: 'empty', analysisReady: false })
@@ -308,37 +318,25 @@ Page({
   },
 
   recalculate() {
-    // 两级判定：weightValid 决定能否保存；nutritionKnown 决定是否计入总量
-    let weightReady = this.data.items.length > 0
+    // 克重已可选：区分「未填」（合法，只影响营养合计与展示）与「填错」（非法，阻止保存）
     let carbs = 0
     let calories = 0
     let unknownCount = 0
-    const nutritionCards = []
+    let weightInvalid = false
     const items = this.data.items.map((item) => {
-      const weight = numberOrNull(item.weightInput)
-      const weightValid = weight > 0 && weight <= 5000
+      const rawWeight = item.weightInput
+      const weightProvided = rawWeight !== null && rawWeight !== undefined && String(rawWeight).trim() !== ''
+      const weight = weightProvided ? numberOrNull(rawWeight) : null
+      const weightValid = weightProvided && weight !== null && weight > 0 && weight <= 5000
+      if (weightProvided && !weightValid) weightInvalid = true
       const base = numberOrNull(item.baseWeight)
       const perCarbs = numberOrNull(item.carbsPer100g)
       const perCalories = numberOrNull(item.caloriesPer100g)
       const nutritionKnown = perCarbs !== null && perCarbs >= 0 && perCalories !== null && perCalories >= 0
-      if (!weightValid) weightReady = false
       if (!nutritionKnown) unknownCount += 1
       const itemCarbs = nutritionKnown && weightValid ? rounded(weight * perCarbs / 100) : null
       const itemCalories = nutritionKnown && weightValid ? rounded(weight * perCalories / 100) : null
       if (itemCarbs !== null) { carbs += itemCarbs; calories += itemCalories }
-      // 营养卡：每 100g 的碳水/热量/升糖负荷（GL = GI × 每100g碳水 / 100），与克重无关
-      const perGi = numberOrNull(item.giValue)
-      const perGl = perCarbs !== null && perGi !== null ? rounded(perGi * perCarbs / 100) : null
-      nutritionCards.push({
-        key: item.key || ('nutri-' + nutritionCards.length),
-        name: item.foodName,
-        dishName: item.dishName || '',
-        weightText: weightValid ? weight + 'g' : '重量待确认',
-        carbsText: perCarbs === null ? '—' : perCarbs + 'g',
-        caloriesText: perCalories === null ? '—' : perCalories + 'kcal',
-        glText: perGl === null ? '—' : String(perGl),
-        unknown: perCarbs === null || perCalories === null
-      })
       // 份数以识别克重为基准，仅用于显示与步进；提交仍只使用 weightG
       const portion = weightValid && base > 0 ? Math.round(weight / base * 10) / 10 : null
       return { ...item, weightG: weightValid ? weight : null, weightValid, nutritionKnown,
@@ -348,13 +346,20 @@ Page({
         portionDisabled: !(base > 0) }
     })
     const totalValid = carbs <= 1000 && calories <= 20000
-    const ready = weightReady && totalValid
+    const ready = items.length > 0 && totalValid && !weightInvalid
     const confirmable = items.filter((item) => item.needsConfirmation)
     const confirmedCount = confirmable.filter((item) => item.confirmed).length
     const pendingConfirm = confirmable.length - confirmedCount
     const estimatedCount = items.filter((item) => item.nutritionSource === 'AI_ESTIMATE').length
     const matchedCount = items.filter((item) => item.nutritionSource === 'LIBRARY'
       && item.libraryStatus === 'AVAILABLE').length
+    const view = buildMealComposition(items, this.data.composition, this._dishCollapsed)
+    // 食材表是整餐级去重名单，保存文本同步去重，避免「鸡蛋」重复出现
+    const foodNames = []
+    items.forEach((item) => {
+      const name = String(item.foodName || '').trim()
+      if (name && foodNames.indexOf(name) < 0) foodNames.push(name)
+    })
     this.setData({
       items, analysisReady: ready, nutritionUnknownCount: unknownCount,
       pendingConfirmCount: pendingConfirm,
@@ -365,26 +370,21 @@ Page({
       someConfirmed: confirmedCount > 0 && pendingConfirm > 0,
       carbsG: items.length ? rounded(carbs) : null,
       caloriesKcal: items.length ? rounded(calories) : null,
-      dishGroups: buildDishGroups(items),
-      nutritionCards,
-      nutritionTotals: {
-        carbsText: items.length && carbs > 0 ? rounded(carbs) + 'g' : '—',
-        caloriesText: items.length && calories > 0 ? rounded(calories) + 'kcal' : '—',
-        countText: items.length + ' 样',
-        missingText: unknownCount > 0 ? unknownCount + ' 样缺营养数据，未计入合计' : ''
-      },
-      foodsText: items.map((item) => item.foodName + (item.weightG > 0 ? ' ' + item.weightG + 'g' : '（重量待确认）')).join('、').slice(0, 512),
-      foodNamesText: items.map((item) => item.foodName).join(' · ').slice(0, 200),
-      mealSummaryText: items.length ? '识别 ' + items.length + ' 种食物'
-        : (this.data.phase === 'empty' ? '未识别到食物' : '等待识别')
+      ingredientCards: view.ingredientCards,
+      ingredientCount: view.ingredientCount,
+      dishes: view.dishes,
+      dishCount: view.dishCount,
+      dishNamesText: items.length ? view.dishNamesText : '',
+      mealTotal: view.mealTotal,
+      mealSummaryText: view.dishCount ? view.mealSummaryText
+        : (this.data.phase === 'empty' ? '未识别到食物' : '等待识别'),
+      foodsText: foodNames.join('、').slice(0, 512)
     })
     // 可保存时才请求服务端适食分析；不可保存则清空，避免展示过期档位
     if (ready) this.schedulePreview()
     else {
       this._previewVersion = (this._previewVersion || 0) + 1
-      this.setData({ preview: null, previewError: '', previewLoading: false,
-        tierCounts: { ...EMPTY_TIER_COUNTS }, analysisSub: '', focusLines: [], basisItems: [], adviceItems: [],
-        adviceTitle: '逐项建议', adviceToggleLabel: '' })
+      this.setData(Object.assign({ preview: null, previewError: '', previewLoading: false }, emptyDietState()))
     }
   },
 
@@ -419,95 +419,78 @@ Page({
         }))
       })
       if (!this._alive || version !== this._previewVersion) return
-      this.setData({ preview: result, previewLoading: false,
-        ...this.buildAnalysis(result, this.data.rateFilter, this.data.adviceOpen) })
+      this.setData({ preview: result, previewLoading: false, ...this.buildDietAdvice(result) })
     } catch (error) {
       if (!this._alive || version !== this._previewVersion) return
-      this.setData({ preview: null, previewLoading: false,
-        previewError: (error && error.message) || '分析暂不可用，可稍后重试',
-        tierCounts: { ...EMPTY_TIER_COUNTS }, analysisSub: '', focusLines: [], basisItems: [], adviceItems: [],
-        adviceTitle: '逐项建议', adviceToggleLabel: '' })
+      this.setData(Object.assign({ preview: null, previewLoading: false,
+        previewError: (error && error.message) || '分析暂不可用，可稍后重试' }, emptyDietState()))
     }
   },
 
-  // 分析卡展示数据：档位计数、结论说明、逐项建议（后端 adviceText 优先，缺失按档位兜底）
-  buildAnalysis(preview, filter, open) {
-    const list = preview && Array.isArray(preview.items) ? preview.items : []
-    const tierCounts = { ...EMPTY_TIER_COUNTS }
-    list.forEach((item) => { if (tierCounts[item.tier] != null) tierCounts[item.tier] += 1 })
-    const namesOf = (tier) => list.filter((item) => item.tier === tier)
-      .map((item) => item.foodName).slice(0, 3).join('、')
-    let analysisSub = ''
-    if (!list.length) analysisSub = '添加食物后自动给出分析'
-    else if (preview.tier === 'HIGH') analysisSub = (namesOf('HIGH') ? namesOf('HIGH') + '：' : '') + '建议换用升糖负担更低的食物'
-    else if (preview.tier === 'MODERATE') analysisSub = (namesOf('MODERATE') ? namesOf('MODERATE') + '：' : '') + '建议适量食用，可先吃蔬菜和蛋白质'
-    else if (preview.tier === 'LOW') analysisSub = '所选食物都建议食用'
-    else analysisSub = '补充食物重量或改用食品库食物后可评估'
-    // 重点关注：单项 HIGH 的元凶标记（后端 focusItems，文案已定稿），只标注不改整餐档位
-    const focusLines = (preview && Array.isArray(preview.focusItems) ? preview.focusItems : [])
-      .filter((focus) => focus && focus.text)
-      .map((focus) => focus.text)
-    const active = filter || ''
-    const shown = active ? list.filter((item) => item.tier === active) : list
-    // 逐项建议按“需要注意”优先排序：HIGH → MODERATE → LOW → UNKNOWN，同档保持识别顺序
-    const rank = { HIGH: 0, MODERATE: 1, LOW: 2, UNKNOWN: 3 }
-    const adviceItems = shown
-      .map((item) => {
-        const tier = item.tier || 'UNKNOWN'
-        const tierLabel = item.tierLabel || TIER_LABELS[tier] || TIER_LABELS.UNKNOWN
-        const adviceText = item.adviceText || ADVICE_FALLBACK[tier] || ADVICE_FALLBACK.UNKNOWN
-        return { foodName: item.foodName, tier, tierLabel, adviceText,
-          adviceLine: stripTierPrefix(adviceText, tierLabel) }
-      })
-      .sort((a, b) => (rank[a.tier] == null ? 3 : rank[a.tier]) - (rank[b.tier] == null ? 3 : rank[b.tier]))
-    // 分析依据：每项判定依据（档位、规则、GI 来源、缺失字段、重点关注），数据全部来自后端
-    const basisItems = list.map((item) => {
-      const tier = item.tier || 'UNKNOWN'
-      const missing = Array.isArray(item.missingFields) && item.missingFields.length
-        ? '缺少' + item.missingFields.join('、') : ''
+  // 饮食建议：后端已按优先级排好序（V130），前端只取第 1 条作为主结论，依据单独折叠。
+  // 拿不到 advices（旧版本/异常响应）时退回「按单项档位推一条」，保证灰度期间不出现空卡。
+  buildDietAdvice(preview) {
+    const advices = preview && Array.isArray(preview.advices) ? preview.advices : []
+    const structures = preview && Array.isArray(preview.structures) ? preview.structures : []
+    const disclaimer = (preview && preview.disclaimer) || ''
+    const ruleVersion = (preview && preview.ruleVersion) || ''
+    if (advices.length) {
+      const main = advices[0] || {}
       return {
-        foodName: item.foodName,
-        tier,
-        tierLabel: item.tierLabel || TIER_LABELS[tier] || TIER_LABELS.UNKNOWN,
-        ruleCode: item.ruleCode || '',
-        giSourceText: item.giSource === 'CLIENT' ? 'GI 为输入值' : (item.giSource === 'LIBRARY' ? 'GI 取自营养库' : ''),
-        giLowNote: item.giReliability === 'LOW' ? '与库值差异较大，结果仅供参考' : '',
-        focused: item.focused === true,
-        focusLabel: '升糖负担高',
-        missingText: missing
+        dietBasisOpen: false,
+        diet: {
+          tone: String(main.level || 'UNKNOWN').toLowerCase(),
+          leadText: main.leadText || '',
+          actionText: main.actionText || '',
+          // 主结论的依据句由后端拼好（含免责声明）；有结构明细时以明细代替，避免同一句重复两次
+          reasonText: main.reasonText || '',
+          noteText: disclaimer,
+          ruleVersion
+        },
+        dietStructures: structures.map((finding) => ({
+          code: finding.code || '',
+          name: finding.name || '',
+          detail: finding.detail || '',
+          tone: String(finding.level || 'UNKNOWN').toLowerCase()
+        }))
       }
+    }
+    const list = preview && Array.isArray(preview.items) ? preview.items : []
+    if (!list.length) return emptyDietState()
+    const rank = { HIGH: 0, MODERATE: 1, LOW: 2, UNKNOWN: 3 }
+    const sorted = list.slice().sort((a, b) => {
+      const left = rank[a && a.tier] == null ? 3 : rank[a.tier]
+      const right = rank[b && b.tier] == null ? 3 : rank[b.tier]
+      return left - right
     })
+    const primary = sorted.find((item) => item && item.tier === 'HIGH')
+      || sorted.find((item) => item && item.tier === 'MODERATE')
+      || sorted[0]
+    if (!primary) return emptyDietState()
+    const tier = primary.tier || 'UNKNOWN'
+    const needsAdjust = tier === 'HIGH' || tier === 'MODERATE'
+    const sameTierCount = list.filter((item) => item && item.tier === tier).length
+    const tierLabel = primary.tierLabel || TIER_LABELS[tier] || TIER_LABELS.UNKNOWN
+    const adviceText = primary.adviceText || ADVICE_FALLBACK[tier] || ADVICE_FALLBACK.UNKNOWN
+    const adviceLine = stripTierPrefix(adviceText, tierLabel)
     return {
-      tierCounts,
-      analysisSub,
-      focusLines,
-      basisItems,
-      adviceItems,
-      adviceTitle: '逐项建议' + (active ? ' · ' + (TIER_LABELS[active] || '') : ''),
-      adviceToggleLabel: open ? '收起' : '展开 ' + adviceItems.length + ' 项',
-      adviceEmptyText: active ? '没有该档位的食物' : '添加食物后给出逐项建议'
+      dietBasisOpen: false,
+      diet: {
+        tone: tier.toLowerCase(),
+        leadText: needsAdjust
+          ? '本餐偏需要调整：' + primary.foodName + (sameTierCount > 1 ? ' 等 ' + sameTierCount + ' 项' : '')
+          : '本餐整体较均衡',
+        actionText: needsAdjust ? primary.foodName + ' → ' + adviceLine : '暂无明显需要调整的菜品',
+        reasonText: needsAdjust ? adviceText : '',
+        noteText: disclaimer,
+        ruleVersion
+      },
+      dietStructures: []
     }
   },
 
-  onFilterTier(e) {
-    const tier = e.currentTarget.dataset.tier
-    if (!tier) return
-    const rateFilter = this.data.rateFilter === tier ? '' : tier
-    const adviceOpen = rateFilter ? true : this.data.adviceOpen
-    this.setData({ rateFilter, adviceOpen,
-      ...this.buildAnalysis(this.data.preview, rateFilter, adviceOpen) })
-  },
-  onClearFilter() {
-    this.setData({ rateFilter: '',
-      ...this.buildAnalysis(this.data.preview, '', this.data.adviceOpen) })
-  },
-  onToggleAdvice() {
-    const adviceOpen = !this.data.adviceOpen
-    this.setData({ adviceOpen,
-      adviceToggleLabel: adviceOpen ? '收起' : '展开 ' + this.data.adviceItems.length + ' 项' })
-  },
-  onToggleRuleBasis() {
-    this.setData({ ruleBasisOpen: !this.data.ruleBasisOpen })
+  onToggleDietBasis() {
+    this.setData({ dietBasisOpen: !this.data.dietBasisOpen })
   },
 
   onWeightInput(e) {
@@ -535,23 +518,17 @@ Page({
     const index = Number(e.currentTarget.dataset.index)
     const item = this.data.items[index]
     if (!item) return
-    const now = Date.now()
-    if (this._portionTapIndex === index && now - this._portionTapTime < 300) {
-      this._portionTapIndex = -1
-      const base = numberOrNull(item.baseWeight)
-      if (!(base > 0)) {
-        wx.showToast({ title: '请先填写克重', icon: 'none' })
-        return
-      }
-      this.setData({
-        portionEditingIndex: index,
-        portionInput: item.portionValue === '—' ? '' : String(item.portionValue),
-        gramEditingIndex: -1
-      })
+    const base = numberOrNull(item.baseWeight)
+    if (!(base > 0)) {
+      wx.showToast({ title: '请先填写克重', icon: 'none' })
       return
     }
-    this._portionTapIndex = index
-    this._portionTapTime = now
+    // 单击份量即进入手输，不再需要连点两次
+    this.setData({
+      portionEditingIndex: index,
+      portionInput: item.portionValue === '—' ? '' : String(item.portionValue),
+      gramEditingIndex: -1
+    })
   },
   onPortionInput(e) {
     this.setData({ portionInput: e.detail.value })
@@ -576,16 +553,6 @@ Page({
     const items = this.data.items.map((current, position) => position === index
       ? { ...current, weightInput: String(weight) } : current)
     this.setData({ items, portionEditingIndex: -1, portionInput: '' })
-    this.recalculate()
-  },
-  onToggleConfirm(e) {
-    if (this.data.busy) return
-    const index = Number(e.currentTarget.dataset.index)
-    const item = this.data.items[index]
-    if (!item) return
-    const items = this.data.items.map((current, position) => position === index
-      ? { ...current, confirmed: !current.confirmed } : current)
-    this.setData({ items, saveError: '' })
     this.recalculate()
   },
   onToggleAllConfirm() {
@@ -640,7 +607,9 @@ Page({
   },
   onRemoveItem(e) {
     if (this.data.busy) return
-    const index = Number(e.currentTarget.dataset.index)
+    this.confirmRemoveItem(Number(e.currentTarget.dataset.index))
+  },
+  confirmRemoveItem(index) {
     const item = this.data.items[index]
     if (!item) return
     wx.showModal({
@@ -660,7 +629,8 @@ Page({
       this.recalculate()
       return
     }
-    this.setData({ items })
+    // 删除后索引整体前移，避免输入态指向已失效的行
+    this.setData({ items, portionEditingIndex: -1, gramEditingIndex: -1 })
     this.recalculate()
   },
   onPortionStep(e) {
@@ -676,6 +646,11 @@ Page({
     }
     const weight = numberOrNull(target.weightInput)
     const current = weight > 0 ? Math.round(weight / base * 10) / 10 : 1
+    // 已是最小份量时再点减号 = 删除该成分，走同一个删除确认弹窗
+    if (delta < 0 && current <= 0.5) {
+      this.confirmRemoveItem(index)
+      return
+    }
     const next = Math.max(0.5, Math.round((current + delta) * 10) / 10)
     let nextWeight = Math.round(base * next)
     if (nextWeight > 5000) nextWeight = 5000
@@ -785,6 +760,10 @@ Page({
       foodId: food.id,
       libraryFoodId: null,
       foodName: food.name || '未命名食物',
+      // 替换时保留原菜品归属与做法，否则命中的食材会从原菜品里“掉”成单独一道菜
+      dishName: current ? current.dishName : (food.dishName || ''),
+      role: current ? current.role : '',
+      cookMethod: current ? current.cookMethod : (food.cookMethod || ''),
       categoryCode: food.categoryCode == null ? null : food.categoryCode,
       giValue: food.gi == null ? null : food.gi,
       carbsPer100g: food.carbs == null ? null : food.carbs,
@@ -888,8 +867,20 @@ Page({
       url: '/pages/camera/camera?nodeId=' + nodeCode + '&nodeName=' + encodeURIComponent(node ? node.name : '血糖')
     })
   },
-  onToggleFoodList() {
-    this.setData({ foodListExpanded: !this.data.foodListExpanded })
+  // 食材营养表：收起后固定保留前 4 项，底部另有「展开全部 N 项」入口
+  onToggleIngredientList() {
+    this.setData({ ingredientLimited: !this.data.ingredientLimited })
+  },
+  // 菜品明细：折叠状态按菜品名记住，重新计算时不会被重置
+  onToggleDishFold(e) {
+    const dishName = e.currentTarget.dataset.dish
+    if (!dishName) return
+    this._dishCollapsed = this._dishCollapsed || {}
+    const collapsed = this._dishCollapsed[dishName] === false
+    this._dishCollapsed[dishName] = collapsed
+    const dishes = this.data.dishes.map((dish) => dish.dishName === dishName
+      ? { ...dish, collapsed } : dish)
+    this.setData({ dishes })
   },
   onRetry() { return this.recognize() },
   onRetake() {
@@ -899,9 +890,30 @@ Page({
   },
 
   async onSave() {
-    if (this.data.phase !== 'ready' || this.data.busy || !this.data.analysisReady
-      || this.data.pendingConfirmCount > 0) return
+    if (this.data.phase !== 'ready' || this.data.busy || !this.data.analysisReady) return
     if (!this.ensureLogin() || !this.ensureOpen()) return
+    // 默认已确认；仅当用户主动取消勾选时才在保存前弹一次确认，确认后等价一键勾选
+    if (this.data.pendingConfirmCount > 0) {
+      wx.showModal({
+        title: '有 ' + this.data.pendingConfirmCount + ' 项模型估算未核对',
+        content: '继续保存将视为已确认，保存后仍可在记录中修改。',
+        confirmText: '确认保存',
+        cancelText: '再看看',
+        success: (res) => {
+          if (!res.confirm) return
+          this.setData({
+            items: this.data.items.map((item) => (item.needsConfirmation ? { ...item, confirmed: true } : item))
+          })
+          this.recalculate()
+          this.saveNow()
+        }
+      })
+      return
+    }
+    return this.saveNow()
+  },
+
+  async saveNow() {
     this.setData({ busy: true, saveError: '' })
     wx.showLoading({ title: '保存中...', mask: true })
     try {

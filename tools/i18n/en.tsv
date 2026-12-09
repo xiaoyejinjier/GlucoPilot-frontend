@@ -590,7 +590,6 @@ OCR 识别结果	OCR results
 例如：这份是糙米饭，只吃了100克；左侧是豆腐，不是鸡肉	e.g. This is brown rice, only 100 g; the food on the left is tofu, not chicken
 按补充信息重新识别	Recognise with extra details
 改名	Rename
-删除	Delete
 份量	Portion
 换食物	Replace food
 添加食物	Add food
@@ -604,19 +603,18 @@ OCR 识别结果	OCR results
 每100g热量	Calories per 100g
 可留空	Optional
 碳水与热量为每 100g 数值，可留空；留空时该项不计入总量。	Carbs and calories are per 100g and optional; items without them are excluded from totals.
-添加	Add
-取消	Cancel
-语音输入	Voice input
 点击食物即可填入餐食记录	Tap a food to add it to the meal record
 选择	Select
 项识别置信度较低，请确认	item(s) with low confidence, please confirm
+（按菜品计）	 (per dish)
 模型估算	Estimated
 全选	Select all
-已全部确认	All confirmed
-完成	Done
+已确认	Confirmed
+确认保存	Confirm & save
+再看看	Review
+继续保存将视为已确认，保存后仍可在记录中修改。	Saving now treats them as confirmed. You can still edit them in the record.
+轻点份数或克重可直接手输	Tap portion or grams to type directly
 删除这项食物？	Delete this food?
-识别置信度较低，请确认名称与份量	Low confidence: please confirm the name and portion
-请先勾选确认全部低置信食物	Tick all low-confidence foods before saving
 整餐升糖负担	Overall glycaemic load
 暂无法分析	Analysis unavailable
 分析中...	Analysing...
@@ -633,7 +631,6 @@ OCR 识别结果	OCR results
 点击查看原图	View original photo
 食用重量	Weight eaten
 确认克数	Confirm weight
-份量	Portion
 本餐碳水	Meal carbs
 本餐热量	Meal calories
 总碳水：	Total carbs:\s
@@ -1260,7 +1257,6 @@ GI 暂无数据	GI unavailable
 这里会出现你关注的动态	Posts from people you follow appear here
 这里会展示对方公开发布的文章与视频。	Their public articles and videos appear here.
 选填	Optional
-选择	Select
 选择开始日期	Choose start date
 选择结束日期	Choose end date
 重新搜索附近设备	Scan nearby devices again
@@ -1377,7 +1373,6 @@ SN：	SN:\s
 将自动绑定一台该厂商模拟设备，并按所选跨度随机生成血糖与体征演示数据。仅写入当前时间之前的点，非真表、非厂家云。	A demo device from this vendor will be linked automatically. Random glucose and vitals demo data for the selected range will be written, only for times before now. It is not a real meter and not a vendor cloud.
 厂商	Vendor
 数据跨度	Data range
-今日	Today
 近一周	Past week
 近一月	Past month
 生成并同步	Generate & sync
@@ -2105,7 +2100,6 @@ SN：	SN:\s
 请填写其他胰岛素名称，或取消选择	Enter the other insulin name or deselect the option
 选填，可记录运动方式、频率和时长	Optional: record your activity, frequency and duration
 如：散步，每周3次，每次30分钟	For example: walking, 3 times a week, 30 minutes each time
-
 设备支持	Device support
 设备信息	Device information
 正在加载反馈类型…	Loading feedback types…
@@ -2116,7 +2110,6 @@ SN：	SN:\s
 填写设备品牌、型号（未选择设备时必填）	Brand and model (required if no device is selected)
 请先加载反馈类型	Please load the feedback types first
 请选择设备或填写设备品牌型号	Select a device or enter its brand and model
-
 正在准备授权…	Preparing authorization…
 授权华为健康	Authorize Huawei Health
 撤销云授权	Revoke cloud authorization
@@ -2128,7 +2121,6 @@ SN：	SN:\s
 未授权云 · 可先授权或演示同步	Cloud not authorized · Authorize or use demo sync
 云已授权 · 可拉取厂商血糖	Cloud authorized · Vendor glucose data can be synced
 华为设备可授权健康云后使用「云同步」；未授权或其他厂商走「演示同步」。待适配仅临时登记；「生成模拟数据」会按厂商自动绑定并写入随机血糖。	Authorize Huawei Health to use cloud sync. Unauthorised devices and other providers use demo sync. Pending devices are only saved temporarily. Generate demo data binds a device and saves random glucose readings.
-
 设备类型：	Device type:
 设备型号：	Device model:
 云授权：	Cloud authorization:
@@ -2136,7 +2128,6 @@ SN：	SN:\s
 未授权	Not authorized
 未获取到授权地址，请确认云同步已启用	No authorization URL was returned. Check that cloud sync is enabled.
 无法开始授权	Unable to start authorization
-
 型号：	Model:
 切换账号	Switch account
 切换已登录账号	Switch to a saved account
@@ -2407,7 +2398,6 @@ SN：	SN:\s
 健康指标	Health metrics
 历史病例	Medical history
 即将上线	Coming soon
-暂无病例记录	No medical records yet
 就诊记录、检查报告将在这里统一管理	Visits and test reports will be organized here
 添加病例	Add record
 请输入正确的日期	Enter a valid date
@@ -2443,6 +2433,46 @@ SN：	SN:\s
 当前按所选设备同步快照查看。	Viewing the selected device sync snapshot.
 仅筛选血糖快照，与下方体征设备互不影响。	Filters glucose snapshots only; vitals devices below are separate.
 仅筛选下方体征，与血糖设备互不影响。	Filters vitals only; glucose devices above are separate.
+结果基于成分属性与常见规律，不构成医疗建议	Based on ingredient properties and common patterns only; not medical advice.
+按成分属性评估	Assess by ingredient attributes
+食材营养表	Ingredient nutrition
+菜品成分明细	Dish ingredients
+饮食建议	Dietary advice
+整餐合计	Meal total
+菜品合计	Dish total
+每 100g 食材	Per 100 g
+查看依据	View basis
+收起依据	Hide basis
+不计营养	Not counted
+食品库	Food library
+已修正	Edited
+营养未知	Nutrition unknown
+菜品级估算	Dish-level estimate
+克重待补	Weight pending
+展开全部	Show all
+重量为估算值，仅供参考	Weight is an estimate, for reference only
+高蛋白	High protein
+膳食纤维	Dietary fiber
+精制主食	Refined staple
+道菜品	dishes
+识别	Recognized
+每 100g 食材的参考值；GI 取自食品库，— 表示暂无数据；整餐合计与烹调油见下方。	Reference values per 100 g; GI comes from the food library, — means unavailable. See meal total and cooking oil below.
+展开食材营养表	Show ingredient nutrition
+收起食材营养表	Hide ingredient nutrition
+展开成分	Show ingredients
+收起成分	Hide ingredients
+估算	Estimated
+正在分析…	Analyzing…
+今日其它体征	Other vitals today
+正在加载体征…	Loading vitals…
+体征加载失败	Failed to load vitals
+设备类型	Device type
+上一个设备类型	Previous device type
+下一个设备类型	Next device type
+全部设备	All devices
+设备数	Devices
+指标种类	Metric types
+暂无字段	No data fields
 今日血糖折线图	Today's glucose trend
 今日心率折线图	Today's heart rate
 今日睡眠折线图	Today's sleep duration

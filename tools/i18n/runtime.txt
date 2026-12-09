@@ -9,6 +9,10 @@ function t(value, locale) {
   var match;
   match = pattern('^模拟 GI ([\\d.]+)（仅演示，不用于计算）$').exec(key);
   if (match) return 'Simulated GI ' + match[1] + ' (display only, excluded from calculations)';
+  match = pattern('^已确认\\s*(\\d+)\\s*项模型估算$').exec(key);
+  if (match) return 'Confirmed ' + match[1] + ' model estimate' + (match[1] === '1' ? '' : 's');
+  match = pattern('^有\\s*(\\d+)\\s*项模型估算未核对$').exec(key);
+  if (match) return match[1] + ' model estimate' + (match[1] === '1' ? '' : 's') + ' unreviewed';
   // Structured UI metadata only. Article bodies, names and messages never call t().
   var separators = [' · ', ' — ', ' 至 ', ' / '];
   for (var s = 0; s < separators.length; s++) {
@@ -77,7 +81,7 @@ function t(value, locale) {
   if (match) return 'Recognised ' + match[1] + (match[1] === '1' ? ' food' : ' foods');
   match = pattern('^展开\\s*(\\d+)\\s*项$').exec(key);
   if (match) return 'Show ' + match[1] + ' items';
-  match = pattern('^(.*)\\s*项$').exec(key);
+  match = pattern('^(.*?)\\s*项$').exec(key);
   if (match) return match[1] + ' items';
   match = pattern('^([\\d.]+)克碳水/100g$').exec(key);
   if (match) return match[1] + ' g carbs / 100 g';

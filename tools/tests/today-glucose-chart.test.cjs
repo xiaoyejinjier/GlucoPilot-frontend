@@ -192,7 +192,7 @@ test('曲线保留六实测横轴，进度按九时段包含正餐', () => {
   assert.equal(page._chartGeometry.points.length, 6)
   assert.equal(page._chartGeometry.points.filter((point) => point.has).length, 1)
   assert.equal(page._chartGeometry.points.some((point) => point.nodeId === 'breakfast'), false)
-  assert.equal(page._chartGeometry.predictionPoints.length, 0)
+  assert.equal('predictionPoints' in page._chartGeometry, false)
   assert.equal(page.data.recordCount, 2)
   assert.equal(page.data.glucoseTotalNodes, 9)
 })

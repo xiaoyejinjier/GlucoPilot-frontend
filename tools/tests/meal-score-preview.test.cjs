@@ -97,8 +97,8 @@ function createPage(options = {}) {
       }
     },
     '../../utils/request': { getToken: () => 'test-token' },
-    // 按菜分组是纯函数，直接复用真实实现（测的是页面接线，不是分组逻辑本身）
-    '../../utils/meal-dish': require('../../utils/meal-dish'),
+    // 两层营养展示是纯函数，直接复用真实实现（测的是页面接线，不是组装逻辑本身）
+    '../../utils/meal-composition': require('../../utils/meal-composition'),
     '../../utils/record-window': { getNodeRecordWindow: () => ({ locked: false }) },
     '../../utils/constants': require('../../utils/constants')
   }
@@ -150,8 +150,8 @@ test('识别成功进入 ready，并保留分析令牌与逐项置信信息', as
   assert.equal(page.data.items[0].needsConfirmation, false)
   assert.equal(page.data.analysisReady, true)
   assert.equal(page.data.carbsG, 25)
-  assert.equal(page.data.mealSummaryText, '识别 1 种食物')
-  assert.equal(page.data.foodNamesText, '米饭')
+  assert.equal(page.data.mealSummaryText, '识别 1 道菜品')
+  assert.equal(page.data.dishNamesText, '米饭（共 1 种食材）')
   assert.equal(page.data.currentGlucose, '5.6')
 })
 
@@ -268,8 +268,8 @@ test('改名清空库引用并标记人工修正', async () => {
   assert.equal(item.sourceText, '已人工修正')
 })
 
-test('份量步进器以识别克重为基准，每次 ±0.5 份', async () => {
-  const { page } = createPage()
+test('份量步进器以识别克重为基准，每次 ±0.5 份，最小份量再减即删除', async () => {
+  const { page, calls } = createPage()
   await page.onLoad({ nodeId: 'breakfast' })
   await flush()
   assert.equal(page.data.items[0].portionValue, '1')
@@ -286,9 +286,14 @@ test('份量步进器以识别克重为基准，每次 ±0.5 份', async () => {
   assert.equal(page.data.items[0].weightInput, '100')
   page.onPortionStep({ currentTarget: { dataset: { index: 0, delta: -0.5 } } })
   assert.equal(page.data.items[0].weightInput, '50')
+  // 已在 0.5 份时再点减号：不改成 0，而是走删除确认
   page.onPortionStep({ currentTarget: { dataset: { index: 0, delta: -0.5 } } })
   assert.equal(page.data.items[0].weightInput, '50')
   assert.equal(page.data.items[0].portionValue, '0.5')
+  const modal = calls.modals.at(-1)[0]
+  assert.match(modal.title, /删除/)
+  modal.success({ confirm: true })
+  assert.equal(page.data.items.some((item) => item.foodName === '米饭'), false)
 })
 
 test('缺少基准克重时步进器置灰并提示先填克重', async () => {
@@ -299,7 +304,8 @@ test('缺少基准克重时步进器置灰并提示先填克重', async () => {
   await flush()
   assert.equal(page.data.items[0].baseWeight, '')
   assert.equal(page.data.items[0].portionDisabled, true)
-  assert.equal(page.data.analysisReady, false)
+  // 克重可选：缺克重不再阻塞保存（越界才阻塞）
+  assert.equal(page.data.analysisReady, true)
   page.onPortionStep({ currentTarget: { dataset: { index: 0, delta: 0.5 } } })
   assert.match(calls.toasts.at(-1)[0].title, /克重/)
 })
@@ -314,6 +320,15 @@ test('点克数进入手输，份数随克重自动重算', async () => {
   assert.equal(page.data.items[0].portionValue, '2.5')
   page.onWeightBlur({ currentTarget: { dataset: { index: 0 } } })
   assert.equal(page.data.gramEditingIndex, -1)
+})
+
+test('单击份量数值即进入手输，不再需要连点两次', async () => {
+  const { page } = createPage()
+  await page.onLoad({ nodeId: 'breakfast' })
+  await flush()
+  page.onPortionTap({ currentTarget: { dataset: { index: 0 } } })
+  assert.equal(page.data.portionEditingIndex, 0)
+  assert.equal(page.data.portionInput, '1')
 })
 
 test('删除最后一项回到 empty 态', async () => {
@@ -450,20 +465,25 @@ test('保存载荷补齐六字段供低置信对齐使用', async () => {
   assert.equal(item.userCorrected, false)
 })
 
-test('低置信项默认未确认并阻止保存，勾选后放行', async () => {
+test('低置信项默认已确认；取消勾选后保存时弹窗一键确认', async () => {
   const { page, calls } = createPage({ analyze: () => lowConfidenceMeal() })
   await page.onLoad({ nodeId: 'breakfast' })
   await flush()
   assert.equal(page.data.items[0].needsConfirmation, true)
+  assert.equal(page.data.items[0].confirmed, true)
+  assert.equal(page.data.pendingConfirmCount, 0)
+  // 用户主动取消全选后，保存不再静默失败，而是弹窗确认
+  page.onToggleAllConfirm()
   assert.equal(page.data.items[0].confirmed, false)
   assert.equal(page.data.pendingConfirmCount, 1)
   await page.onSave()
   assert.equal(calls.payloads.length, 0)
-  page.onToggleConfirm({ currentTarget: { dataset: { index: 0 } } })
+  const modal = calls.modals.at(-1)[0]
+  assert.match(modal.title, /1 项模型估算/)
+  modal.success({ confirm: true })
+  await flush()
   assert.equal(page.data.items[0].confirmed, true)
   assert.equal(page.data.pendingConfirmCount, 0)
-  await page.onSave()
-  await flush()
   const payload = calls.payloads.at(-1)
   assert.equal(payload.analysisToken, 'tok-low')
   assert.equal(payload.confirmLowConfidence, true)
@@ -529,36 +549,56 @@ test('适食分析请求携带食物字段，响应写入档位/单项/规则版
   assert.equal(page.data.previewError, '')
 })
 
-test('分析卡生成三档计数、结论说明与逐项建议兜底', async () => {
+test('饮食建议只展示 1 条主结论，依据可展开', async () => {
   const { page } = createPage()
   await page.onLoad({ nodeId: 'breakfast' })
   await flush()
   await page.loadPreview()
-  assert.equal(page.data.tierCounts.LOW, 0)
-  assert.equal(page.data.tierCounts.MODERATE, 0)
-  assert.equal(page.data.tierCounts.HIGH, 1)
-  assert.equal(page.data.tierCounts.UNKNOWN, 0)
-  // 2026-11-27：不再分析份量，HIGH 档的说明改成「建议适量食用，可先吃蔬菜和蛋白质」
-  assert.match(page.data.analysisSub, /建议适量食用/)
-  assert.equal(page.data.adviceItems[0].adviceText, '不建议食用，可换用升糖负担更低的食物')
-  assert.equal(page.data.adviceTitle, '逐项建议')
-  assert.equal(page.data.adviceToggleLabel, '展开 1 项')
-  assert.equal(page.data.adviceOpen, false)
-  page.onToggleAdvice()
-  assert.equal(page.data.adviceOpen, true)
-  assert.equal(page.data.adviceToggleLabel, '收起')
-  page.onFilterTier({ currentTarget: { dataset: { tier: 'LOW' } } })
-  assert.equal(page.data.rateFilter, 'LOW')
-  assert.equal(page.data.adviceOpen, true)
-  assert.equal(page.data.adviceItems.length, 0)
-  assert.equal(page.data.adviceEmptyText, '没有该档位的食物')
-  assert.equal(page.data.adviceTitle, '逐项建议 · 建议食用')
-  page.onClearFilter()
-  assert.equal(page.data.rateFilter, '')
-  assert.equal(page.data.adviceItems.length, 1)
+  assert.equal(page.data.diet.leadText, '本餐偏需要调整：米饭')
+  assert.equal(page.data.diet.actionText, '米饭 → 不建议食用，可换用升糖负担更低的食物')
+  assert.equal(page.data.diet.noteText, '结果仅供参考，不构成医疗建议。')
+  assert.equal(page.data.diet.ruleVersion, '2026.11.1-placeholder')
+  assert.equal(page.data.dietBasisOpen, false)
+  assert.equal(page.data.dietStructures.length, 0)
+  page.onToggleDietBasis()
+  assert.equal(page.data.dietBasisOpen, true)
 })
 
-test('逐项建议优先使用后端 adviceText', async () => {
+test('后端返回多条 advices 时只取第 1 条主结论，其余不再展示', async () => {
+  const { page } = createPage({ previewResult: {
+    tier: 'MODERATE', tierLabel: '升糖负担中等', ruleVersion: '2026.12.1',
+    items: [{ foodId: 12, foodName: '米饭', tier: 'MODERATE', tierLabel: '升糖负担中等', adviceText: '适量食用' }],
+    disclaimer: '结果仅供参考，不构成医疗建议。',
+    advices: [
+      { code: 'STAPLE_OVER', scope: 'MEAL', level: 'MODERATE', leadText: '本餐主食偏多',
+        actionText: '建议主食减量', reasonText: '依据：主食合计 260g（>200g）。结果仅供参考，不构成医疗建议。', primary: true },
+      { code: 'NO_PROTEIN', scope: 'MEAL', level: 'MODERATE', leadText: '本餐缺少蛋白质',
+        actionText: '建议加一个鸡蛋', reasonText: '依据：未识别到肉蛋、奶或豆制品。', primary: false },
+      { code: 'INFO_MISSING', scope: 'MEAL', level: 'UNKNOWN', leadText: '本餐有 1 项信息不足',
+        actionText: '建议补充克重', reasonText: '依据：1 项：自制菜。', primary: false }
+    ],
+    structures: [
+      { code: 'STAPLE_OVER', name: '主食偏多', level: 'MODERATE', detail: '主食合计 260g（>200g）' },
+      { code: 'NO_PROTEIN', name: '缺少蛋白质', level: 'MODERATE', detail: '未识别到肉蛋、奶或豆制品' }
+    ]
+  } })
+  await page.onLoad({ nodeId: 'breakfast' })
+  await flush()
+  await page.loadPreview()
+  // 主结论取 advices[0]，不按 items 档位重排
+  assert.equal(page.data.diet.leadText, '本餐主食偏多')
+  assert.equal(page.data.diet.actionText, '建议主食减量')
+  assert.equal(page.data.diet.tone, 'moderate')
+  // 次要建议不再进入页面数据，页面上也没有折叠入口
+  assert.equal(page.data.dietSecondary, undefined)
+  assert.equal(page.data.dietSecondaryOpen, undefined)
+  // 依据 = 结构明细 + 免责声明
+  assert.equal(page.data.dietStructures.length, 2)
+  assert.equal(page.data.dietStructures[0].detail, '主食合计 260g（>200g）')
+  assert.equal(page.data.diet.noteText, '结果仅供参考，不构成医疗建议。')
+})
+
+test('饮食建议优先使用后端 adviceText，并默认收起依据', async () => {
   const { page } = createPage({ previewResult: {
     tier: 'MODERATE', tierLabel: '升糖负担中等', ruleVersion: '2026.11.2', worstRuleCode: 'CAT1_STAPLE_MODERATE',
     items: [{ foodId: 12, foodName: '米饭', tier: 'MODERATE', tierLabel: '升糖负担中等',
@@ -568,11 +608,70 @@ test('逐项建议优先使用后端 adviceText', async () => {
   await page.onLoad({ nodeId: 'breakfast' })
   await flush()
   await page.loadPreview()
-  assert.equal(page.data.adviceItems[0].adviceText, '建议控制在半碗左右')
-  assert.equal(page.data.tierCounts.LOW, 0)
-  assert.equal(page.data.tierCounts.MODERATE, 1)
-  assert.equal(page.data.tierCounts.HIGH, 0)
-  assert.equal(page.data.tierCounts.UNKNOWN, 0)
+  assert.equal(page.data.diet.leadText, '本餐偏需要调整：米饭')
+  assert.equal(page.data.diet.actionText, '米饭 → 建议控制在半碗左右')
+  assert.equal(page.data.diet.reasonText, '建议控制在半碗左右')
+  assert.equal(page.data.diet.noteText, '结果仅供参考，不构成医疗建议。')
+  assert.equal(page.data.dietBasisOpen, false)
+})
+
+test('两层展示：食材去重、整餐合计含烹调油、菜品默认收起且可展开', async () => {
+  const meal = identifiedMeal()
+  meal.items = [
+    { ...meal.items[0], dishName: '蛋炒饭', cookMethod: '炒' },
+    { ...meal.items[0], foodName: '鸡蛋', foodId: 13, libraryFoodId: 99, weightG: 50,
+      carbsPer100g: 2.8, caloriesPer100g: 144, dishName: '蛋炒饭', cookMethod: '炒' },
+    { ...meal.items[0], foodName: '青椒', foodId: 14, libraryFoodId: 98, weightG: 30,
+      carbsPer100g: 5.4, caloriesPer100g: 22, dishName: '蛋炒饭', cookMethod: '炒' }
+  ]
+  const { page } = createPage({ analyze: () => meal })
+  await page.onLoad({ nodeId: 'breakfast' })
+  await flush()
+  assert.equal(page.data.dishCount, 1)
+  assert.equal(page.data.ingredientCount, 3)
+  assert.equal(page.data.dishNamesText, '蛋炒饭（共 3 种食材）')
+  assert.match(page.data.mealTotal.noteText, /1 道菜品 · 3 种食材 · 含烹调油估算 8g/)
+  // 3 条成分 + 烹调油才可折叠，默认收起；菜品合计始终可读
+  assert.equal(page.data.dishes[0].foldable, true)
+  assert.equal(page.data.dishes[0].collapsed, true)
+  page.onToggleDishFold({ currentTarget: { dataset: { dish: '蛋炒饭' } } })
+  assert.equal(page.data.dishes[0].collapsed, false)
+  // 成分行改为常驻编辑：不再有「点击展开」状态，页面上也不展示行内营养
+  assert.equal(page.onOpenIngredientEdit, undefined)
+  assert.equal(page.data.editingItemIndex, undefined)
+  const template = fs.readFileSync(path.join(pageDirectory, 'food-analysis.wxml'), 'utf8')
+  assert.doesNotMatch(template, /ingredient-facts/)
+  assert.doesNotMatch(template, /editingItemIndex/)
+  assert.match(template, /class="ingredient-head"/)
+  assert.match(template, /bindtap="onPortionStep"/)
+})
+
+test('食材表默认展开，可收起再展开', async () => {
+  const { page } = createPage()
+  await page.onLoad({ nodeId: 'breakfast' })
+  await flush()
+  assert.equal(page.data.ingredientLimited, false)
+  page.onToggleIngredientList()
+  assert.equal(page.data.ingredientLimited, true)
+  page.onToggleIngredientList()
+  assert.equal(page.data.ingredientLimited, false)
+})
+
+test('跨菜品重复食材只在食材表出现一次，保存简述同步去重', async () => {
+  const meal = identifiedMeal()
+  meal.items = [
+    { ...meal.items[0], dishName: '鸡蛋羹' },
+    { ...meal.items[0], dishName: '韭菜鸡蛋' }
+  ]
+  const { page, calls } = createPage({ analyze: () => meal })
+  await page.onLoad({ nodeId: 'breakfast' })
+  await flush()
+  assert.equal(page.data.ingredientCount, 1)
+  assert.equal(page.data.dishCount, 2)
+  assert.equal(page.data.foodsText, '米饭')
+  await page.onSave()
+  await flush()
+  assert.equal(calls.payloads.at(-1).foodsText, '米饭')
 })
 
 test('分析失败只回显提示，不影响保存', async () => {

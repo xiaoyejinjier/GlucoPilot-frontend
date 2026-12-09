@@ -151,11 +151,7 @@ Page({
 
   onShow() {
     this._active = true
-    const tab = typeof this.getTabBar === 'function' && this.getTabBar()
-    if (tab) {
-      tab.setData({ selected: 1 })
-      if (typeof tab.refreshGuide === 'function') tab.refreshGuide()
-    }
+    // 设备管理是从「我的」压栈进入的普通页（不在 tabBar 里），不要再回写 tab 选中索引
     applyDisplayToCurrentPage()
     const token = getToken()
     if (this._token !== token) {

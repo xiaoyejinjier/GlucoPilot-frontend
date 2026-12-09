@@ -193,7 +193,18 @@
                   <text class="meal-food-weight">{{i18n.t("份量 " + (food.weightText), locale)}}</text>
                 </view>
                 <text class="meal-food-nutrients">{{i18n.t("碳水 " + (food.carbsText) + " · 热量 " + (food.caloriesText), locale)}}</text>
+                <view wx:if="{{food.tags.length}}" class="meal-food-tags">
+                  <text wx:for="{{food.tags}}" wx:for-item="tag" wx:key="*this" class="meal-food-tag">{{i18n.t((tag), locale)}}</text>
+                </view>
               </view>
+            </view>
+            <view wx:if="{{item.detail.attributionCard}}" class="attribution-card">
+              <view class="attribution-title">{{i18n.t((item.detail.attributionCard.title), locale)}}</view>
+              <text class="attribution-body">{{i18n.t((item.detail.attributionCard.body), locale)}}</text>
+              <view wx:if="{{item.detail.attributionCard.actions.length}}" class="attribution-actions">
+                <text wx:for="{{item.detail.attributionCard.actions}}" wx:for-item="action" wx:key="*this" class="attribution-action">{{i18n.t((action), locale)}}</text>
+              </view>
+              <text class="attribution-disclaimer">{{i18n.t("结果基于成分属性与常见规律，不构成医疗建议", locale)}}</text>
             </view>
             <view class="meal-detail-meta">
               <text>{{i18n.t("总碳水：" + (item.detail.carbsText), locale)}}</text>
@@ -280,9 +291,7 @@
       </block>
       <view class="glucose-series-legend">
         <view class="glucose-series-item"><view class="glucose-series-line"></view><text>{{i18n.t("实测日均值", locale)}}</text></view>
-        <view class="glucose-series-item"><view class="glucose-series-line predicted"></view><text>{{i18n.t("推荐吃法预测日均值", locale)}}</text></view>
       </view>
-      <view class="glucose-prediction-note">{{i18n.t("预测按当天已保存的三餐推荐值取平均；不足三餐按已有值计算，不计入实测统计。", locale)}}</view>
     </view>
 
     <view class="card">

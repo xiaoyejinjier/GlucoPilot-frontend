@@ -373,16 +373,6 @@
 .meal-weight text { flex-shrink: 0; }
 .weight-unit { color: var(--muted); font-size: var(--fs-small); }
 
-.portion-row {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 10rpx;
-  margin: 6rpx 0 4rpx;
-}
-
-.portion-label { color: var(--muted); font-size: var(--fs-small); }
-
 .step-btn {
   width: 52rpx;
   height: 52rpx;
@@ -428,7 +418,7 @@
 .food-nut { display: block; margin-top: 8rpx; color: #4a5b57; font-size: 24rpx; }
 .nutrition-unknown { color: var(--muted); }
 
-.food-links { display: flex; justify-content: flex-end; gap: 20rpx; margin-top: 12rpx; padding-top: 10rpx; border-top: 1rpx dashed #e6ece8; }
+.food-links { display: flex; justify-content: flex-end; gap: 20rpx; margin-top: 2rpx; }
 .food-action { color: var(--brand-dark); font-size: var(--fs-small); font-weight: 600; }
 
 .food-list-toggle {
@@ -452,12 +442,13 @@
   border: 1rpx solid #9ccfb4;
   box-shadow: inset 3rpx 0 0 #2e9e6b;
 }
-.low-confidence-row { display: flex; align-items: center; gap: 8rpx; margin: 8rpx 0 10rpx; }
-.low-confidence-text { color: #8a5a00; font-size: var(--fs-small); }
 .confirm-summary-row { display: flex; align-items: center; justify-content: space-between; gap: 16rpx; margin-top: 8rpx; }
 .confirm-summary { flex: 1; min-width: 0; color: #8a5a00; font-size: var(--fs-small); font-weight: 600; }
 .select-all { flex: none; display: flex; align-items: center; gap: 8rpx; padding: 6rpx 0 6rpx 8rpx; }
 .select-all checkbox { transform: scale(0.85); transform-origin: right center; }
+/* 菜品列表上方：左侧手输指引、右侧添加/删除操作 */
+.dish-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 16rpx; margin: 2rpx 0 12rpx; }
+.dish-toolbar-hint { flex: 1; min-width: 0; font-size: 20rpx; color: var(--ink-3, #8a8378); }
 .select-all-label { color: #6b6b6b; font-size: 22rpx; }
 .save-error { display: block; margin-top: 12rpx; color: var(--danger); font-size: var(--fs-small); line-height: 1.5; }
 
@@ -703,13 +694,16 @@
 
 .nutrition-card .nutri-main {
   display: flex;
-  align-items: baseline;
-  gap: 10rpx;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6rpx 10rpx;
+  flex: 1;
   min-width: 0;
 }
 
 .nutrition-card .nutri-name {
   font-size: 28rpx;
+  font-weight: 600;
   color: var(--ink-1, #2f2a22);
   max-width: 220rpx;
   overflow: hidden;
@@ -728,16 +722,74 @@
   font-variant-numeric: tabular-nums;
 }
 
-.nutrition-card .nutri-facts {
+.nutrition-card .nutri-tags {
   display: flex;
-  gap: 14rpx;
-  flex-shrink: 0;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 6rpx;
 }
 
+.nutrition-card .nutri-tag {
+  font-size: 20rpx;
+  color: #7a8a5a;
+  background: #eef3e4;
+  border-radius: 8rpx;
+  padding: 2rpx 8rpx;
+}
+
+.nutrition-card .nutri-facts {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  /* 三列之间留出明显间隔，避免碳水/热量/GI 连成一串 */
+  gap: 26rpx;
+}
+
+/* 每列固定宽：标签靠列首、数值靠列尾，保证每行数字纵向对齐而不只是整段右对齐 */
 .nutrition-card .nutri-fact {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6rpx;
   font-size: 22rpx;
   color: var(--ink-2, #5c554a);
+}
+
+.nutrition-card .nutri-fact-label {
+  flex-shrink: 0;
+  font-size: 20rpx;
+  line-height: 1.4;
+}
+
+.nutrition-card .nutri-fact-value {
+  flex: 1;
+  min-width: 0;
+  text-align: right;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* 碳水、GI 固定列宽；热量列随内容收缩，数值下限 78rpx 保证各行成列 */
+.nutrition-card .nutri-fact.is-carbs {
+  width: 116rpx;
+}
+
+/* 热量列不设固定宽：标签紧跟数值，数值仍固定宽右对齐保持成列 */
+.nutrition-card .nutri-fact.is-kcal {
+  width: auto;
+}
+
+.nutrition-card .nutri-fact.is-kcal .nutri-fact-value {
+  flex: none;
+  min-width: 78rpx;
+}
+
+.nutrition-card .nutri-fact.is-gi {
+  width: 56rpx;
+}
+
+.nutrition-card .nutri-fact-value.is-empty {
+  color: #9a958c;
 }
 
 .nutrition-card .nutri-row.is-unknown .nutri-fact {
@@ -750,3 +802,343 @@
   font-size: 22rpx;
   color: var(--ink-3, #8a8378);
 }
+
+/* ===== 两层营养展示（2026-12-08：食材卡去重 + 菜品明细含烹调油） ===== */
+/* 胶囊式收起/展开：浅蓝底、深蓝字，箭头随状态切换 */
+.collapse-btn {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 6rpx;
+  height: 48rpx;
+  padding: 0 18rpx;
+  border: 2rpx solid #cfe0f5;
+  border-radius: 999rpx;
+  background: #eef5fd;
+  color: #24598f;
+}
+
+.collapse-btn-text {
+  font-size: 22rpx;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.collapse-chev {
+  font-size: 22rpx;
+  line-height: 1;
+  transition: transform 160ms ease-out;
+}
+
+.collapse-btn.is-open .collapse-chev {
+  transform: rotate(180deg);
+}
+
+/* 收起固定保留前 4 项 */
+.nutrition-card .nutri-list.is-limited .nutri-row:nth-child(n + 5) {
+  display: none;
+}
+
+.nutrition-card .nutri-more {
+  margin-top: 6rpx;
+  padding: 14rpx 0 4rpx;
+  text-align: center;
+  color: var(--brand-dark, #24598f);
+  font-size: 22rpx;
+  font-weight: 600;
+  border-top: 1rpx dashed #e6ece8;
+}
+
+.nutrition-card .nutri-tag.is-ingredient {
+  color: #6f7a75;
+  background: #f1f3f2;
+}
+
+.nutrition-card .nutri-tag.is-estimate {
+  color: #9a6200;
+  background: #fff4e0;
+}
+
+/* 菜品成分明细 */
+.dish-card {
+  margin-bottom: 20rpx;
+}
+
+/* 整餐合计：浅绿底 + 左侧 3px 色条，不再描边 */
+.meal-total {
+  margin: 4rpx 0 18rpx;
+  padding: 22rpx 24rpx 20rpx;
+  border-radius: 20rpx;
+  background: #f5f9f6;
+  box-shadow: inset 6rpx 0 0 #c3d8c9;
+}
+
+.meal-total-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16rpx;
+}
+
+.meal-total-label {
+  flex-shrink: 0;
+  font-size: 26rpx;
+  font-weight: 700;
+  color: #4d5f54;
+}
+
+.meal-total-value {
+  font-size: 34rpx;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--ink-1, #2f2a22);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.meal-total-note {
+  display: block;
+  margin-top: 8rpx;
+  font-size: 21rpx;
+  color: var(--ink-3, #8a8378);
+}
+
+.meal-total-hint {
+  display: block;
+  margin-top: 4rpx;
+  font-size: 21rpx;
+  color: #79867e;
+}
+
+.dish-section {
+  margin-top: 16rpx;
+  padding: 20rpx 22rpx;
+  border-radius: 20rpx;
+  background: #fbfcfb;
+  border: 1rpx solid #e3ebe6;
+}
+
+.dish-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  /* 菜名与成分之间加一条实线，和成分行分割线形成层级 */
+  padding-bottom: 12rpx;
+  margin-bottom: 4rpx;
+  border-bottom: 1rpx solid #d9e3dd;
+}
+
+.dish-section-title {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  min-width: 0;
+}
+
+.dish-section .dish-name {
+  font-size: 28rpx;
+  font-weight: 700;
+  color: var(--ink-1, #2f2a22);
+}
+
+.dish-section .dish-cook {
+  flex-shrink: 0;
+  margin-left: 0;
+  padding: 2rpx 12rpx;
+  border-radius: 999rpx;
+  background: #eef3e4;
+  color: #6b7a4a;
+  font-size: 20rpx;
+  font-weight: 600;
+}
+
+.dish-weight {
+  flex-shrink: 0;
+  font-size: 22rpx;
+  color: var(--ink-3, #8a8378);
+  font-variant-numeric: tabular-nums;
+}
+
+.ingredient-row {
+  display: flex;
+  flex-direction: column;
+  gap: 12rpx;
+  padding: 18rpx 0;
+  border-top: 1rpx solid #d9e3dd;
+}
+
+.ingredient-row:first-child {
+  border-top: none;
+}
+
+/* 收起时保留前 2 项，其余收进合计上方的「展开 N 项」入口 */
+.dish-section.is-collapsed .dish-items .ingredient-row:nth-child(n + 3) {
+  display: none;
+}
+
+/* 展开/收起入口：居中蓝字，紧贴菜品合计上方 */
+.dish-more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8rpx;
+  padding: 12rpx 0 4rpx;
+  color: var(--brand-dark, #24598f);
+}
+
+.dish-more-text {
+  font-size: 22rpx;
+  font-weight: 600;
+}
+
+.dish-more-chev {
+  font-size: 22rpx;
+  line-height: 1;
+}
+
+/* 第一行：名称靠左，来源标签靠右 */
+.ingredient-head {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}
+
+.ingredient-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 26rpx;
+  color: var(--ink-1, #2f2a22);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 第二行：常驻份量控制 */
+.ingredient-portion {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10rpx;
+}
+
+.ingredient-weight {
+  font-size: 22rpx;
+  color: var(--ink-3, #8a8378);
+  font-variant-numeric: tabular-nums;
+}
+
+.ingredient-source {
+  flex-shrink: 0;
+  font-size: 20rpx;
+  color: var(--ink-3, #8a8378);
+}
+
+.ingredient-source.is-library {
+  color: #26794d;
+}
+
+.ingredient-source.is-estimate {
+  color: #9a6200;
+}
+
+/* 烹调油单列：浅黄底，强调「按做法估算」 */
+.ingredient-row.is-oil {
+  margin: 0 -10rpx;
+  padding: 14rpx 10rpx;
+  border-top: none;
+  border-radius: 12rpx;
+  background: #fff8ed;
+}
+
+.ingredient-row.is-water .ingredient-name {
+  color: var(--ink-3, #8a8378);
+}
+
+.dish-total-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16rpx;
+  margin-top: 8rpx;
+  padding-top: 14rpx;
+  border-top: 1rpx solid #dbe8e0;
+}
+
+.dish-total-label {
+  font-size: 22rpx;
+  color: var(--ink-3, #8a8378);
+}
+
+.dish-total-value {
+  font-size: 26rpx;
+  font-weight: 700;
+  color: var(--ink-1, #2f2a22);
+  font-variant-numeric: tabular-nums;
+}
+
+.dish-note {
+  display: block;
+  margin-top: 10rpx;
+  font-size: 22rpx;
+  line-height: 1.5;
+  color: var(--ink-3, #8a8378);
+}
+
+/* 饮食建议：菜品明细下方的独立卡片 */
+.diet-card {
+  margin-bottom: 20rpx;
+}
+
+.diet-lead {
+  display: block;
+  font-size: 28rpx;
+  font-weight: 600;
+  color: var(--ink-1, #2f2a22);
+}
+
+.diet-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  margin-top: 10rpx;
+}
+
+.diet-text {
+  flex: 1;
+  min-width: 0;
+  font-size: 24rpx;
+  line-height: 1.6;
+  color: var(--ink-2, #5c554a);
+}
+
+.diet-link {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+}
+
+.diet-link-text {
+  font-size: 24rpx;
+  font-weight: 600;
+  color: var(--brand-dark, #24598f);
+}
+
+.diet-card .basis-body {
+  margin-top: 16rpx;
+  padding-top: 16rpx;
+  border-top: 1rpx solid #e4eae7;
+}
+
+.diet-card .basis-line {
+  display: block;
+  margin-top: 6rpx;
+}
+
+/* 主结论按档位上色：HIGH 红 / MODERATE 琥珀 / LOW 绿 / UNKNOWN 中性 */
+.diet-lead.diet-high { color: #a52a22; }
+.diet-lead.diet-moderate { color: #9a6200; }
+.diet-lead.diet-low { color: #1f7a4d; }
+.diet-lead.diet-unknown { color: var(--ink-2, #5c554a); }
