@@ -49,6 +49,7 @@
     "pages/disclaimer/disclaimer",
     "pages/settings/settings",
     "pages/profile-edit/profile-edit",
+    "pages/profile-bio/profile-bio",
     "pages/backup/backup",
     "pages/export-data/export-data",
     "pages/about/about",

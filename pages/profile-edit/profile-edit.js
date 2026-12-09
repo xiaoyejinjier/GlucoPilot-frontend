@@ -21,6 +21,7 @@ Page({
   current(token = this._profileToken) { return !this._disposed && !!token && token === getToken() && token === this._profileToken },
   onLoad() {
     this._disposed = false; this._profileToken = getToken(); this._dirty = new Set()
+    this._bioEditSession = null
     this._avatarChanged = false; this._birthChanged = false
     const token = this._profileToken
     this.setData({ loading: true, today: todayISO() })
@@ -93,6 +94,34 @@ Page({
     if(!this.current()||this.data.saving||this._openingPhone)return
     this._openingPhone=true;this._phoneBindingVisited=true
     wx.navigateTo({url:'/pages/account-security/account-security?bind=phone',complete:()=>{this._openingPhone=false}})
+  },
+
+  /** 独立编辑签名，只回填当前账号的资料草稿，仍由保存资料统一提交。 */
+  onEditBio() {
+    if (!this.current() || this.data.saving || this.data.loading || this._openingBio) return
+    const session = { token: this._profileToken }
+    this._bioEditSession = session
+    this._openingBio = true
+    wx.navigateTo({
+      url: '/pages/profile-bio/profile-bio',
+      events: {
+        bioUpdated: result => {
+          if (this._bioEditSession !== session || !this.current(session.token) || this.data.saving) return
+          if (!result || typeof result.bio !== 'string' || result.bio.length > 160) return
+          this._dirty.add('bio')
+          this.setData({ form: { ...this.data.form, bio: result.bio } })
+        }
+      },
+      success: result => {
+        if (this._bioEditSession !== session || !this.current(session.token)) return
+        result.eventChannel.emit('initBio', { bio: this.data.form.bio || '' })
+      },
+      fail: () => {
+        if (this._bioEditSession === session) this._bioEditSession = null
+        if (this.current(session.token)) wx.showToast({ title: '页面打开失败，请重试', icon: 'none' })
+      },
+      complete: () => { this._openingBio = false }
+    })
   },
 
   onField(e) {

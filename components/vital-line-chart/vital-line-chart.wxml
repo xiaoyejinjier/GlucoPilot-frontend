@@ -1,5 +1,0 @@
-<wxs module="i18n" src="/utils/i18n.wxs" />
-<view class="vital-line-chart">
-  <canvas type="2d" id="vitalTrendCanvas" class="vital-line-canvas {{blocked ? 'vital-line-canvas-parked' : ''}}"></canvas>
-  <view wx:if="{{status !== 'ready'}}" class="vital-line-state">{{i18n.t(status === 'loading' ? '正在加载指标…' : '指标加载失败，请重试', locale)}}</view>
-</view>

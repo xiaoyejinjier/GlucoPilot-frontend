@@ -1,6 +1,6 @@
 {
   "navigationBarTitleText": "今日记录",
-  "disableScroll": true,
+  "disableScroll": false,
   "usingComponents": {
     "app-icon": "/components/icon/icon",
     "glucose-alert-reminder": "/components/glucose-alert-reminder/glucose-alert-reminder"

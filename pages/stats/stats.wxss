@@ -475,25 +475,33 @@
 .day-row.reminder-focused{border-color:#81b4ef;background:#edf5ff;box-shadow:0 0 0 3rpx rgba(67,133,212,.12)}
 
 /* 上层：设备类型，块状主筛选 */
+.device-category-navigation { display: flex; align-items: center; gap: 12rpx; margin: 8rpx 0 16rpx; padding-bottom: 14rpx; border-bottom: 1rpx solid #e6ebf0; }
+.device-category-arrow { flex: none; width: 60rpx; height: 60rpx; margin: 0; font-size: 44rpx; line-height: 60rpx; }
 .device-category-tabs {
+  flex: 1;
+  width: 0;
+  min-width: 0;
+  height: 60rpx;
   display: flex;
   flex-direction: row;
   white-space: nowrap;
-  margin: 8rpx 0 16rpx;
-  padding-bottom: 14rpx;
-  border-bottom: 1rpx solid #e6ebf0;
+  margin: 0;
 }
+.device-category-list { display: inline-flex; align-items: center; min-width: 100%; height: 60rpx; gap: 12rpx; box-sizing: border-box; }
 .device-category-tab {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  margin-right: 12rpx;
-  padding: 14rpx 24rpx;
+  flex: 1 0 auto;
+  margin-right: 0;
+  height: 60rpx;
+  padding: 0 16rpx;
   border-radius: 12rpx;
   background: #f3f5f7;
   color: #3d444d;
-  font-size: var(--fs-body);
-  font-weight: 700;
+  font-size: var(--fs-small);
+  font-weight: 600;
+  line-height: 1.4;
 }
 .device-category-tab.on {
   background: var(--navy);
@@ -595,4 +603,5 @@
 }
 
 .day-section-title { margin-top: 20rpx; margin-bottom: 8rpx; }
+.day-section-divider { margin-top:24rpx; padding-top:24rpx; border-top:1rpx solid var(--line); }
 

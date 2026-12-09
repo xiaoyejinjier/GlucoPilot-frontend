@@ -1,4 +1,4 @@
-const { fetchGlucoseSummary, fetchDayMeals, fetchVitalsDay, fetchGlucoseDeviceDay } = require('../../services/api')
+const { fetchGlucoseSummary, fetchDayMeals, fetchVitalsDay, fetchGlucoseDeviceDay, fetchMyDevices } = require('../../services/api')
 
 const DEVICE_CATEGORY_TABS = [
   { key: 'ALL', label: '全部', category: '' },
@@ -81,6 +81,7 @@ Page({
     dayGlucoseAvg: '--',
     deviceCategoryTabs: DEVICE_CATEGORY_TABS,
     deviceCategoryKey: 'ALL',
+    deviceCategoryAnchor: 'device-category-ALL',
     vitalDeviceOptions: [],
     vitalSelectedDeviceId: '',
     vitalDevices: [],
@@ -90,6 +91,8 @@ Page({
     glucoseDeviceOptions: [],
     glucoseSelectedDeviceId: '',
     glucoseDeviceSource: 'LATEST',
+    dayDeviceOptions: [],
+    daySelectedDeviceId: '',
     monthRecordDays: 0,
     monthTotal: 0,
     compliance: 0,
@@ -116,7 +119,7 @@ Page({
     this._inited = true
     this._reminderFocusPending = true
     this.setData({ year: date.getFullYear(), month: date.getMonth() + 1, selectedDay: date.getDate(),
-      activeView: 'calendar', viewMode: 'day', deviceCategoryKey: 'GLUCOSE', reminderNodeCode: options.nodeCode })
+      activeView: 'calendar', viewMode: 'day', deviceCategoryKey: 'GLUCOSE', deviceCategoryAnchor: 'device-category-GLUCOSE', reminderNodeCode: options.nodeCode })
   },
 
   onShow() {
@@ -126,22 +129,27 @@ Page({
       this.setData({ year: now.getFullYear(), month: now.getMonth() + 1, selectedDay: now.getDate() })
       this._inited = true
     }
+    this.loadBoundDeviceOptions()
     this.loadSummary()
     if (this.data.activeView === 'glucose') this.scheduleWeekChart()
   },
 
   onHide() {
+    this._deviceCatalogRequestVersion = (this._deviceCatalogRequestVersion || 0) + 1
     this.setData({ expandedMealId: '' })
     this.cancelWeekChartDraw()
     this._summaryRequestVersion = (this._summaryRequestVersion || 0) + 1
     this._dayRequestVersion = (this._dayRequestVersion || 0) + 1
+    this._vitalDayRequestVersion = (this._vitalDayRequestVersion || 0) + 1
     if (this.data.showWeekPicker) this.setData({ showWeekPicker: false })
   },
 
   onUnload() {
+    this._deviceCatalogRequestVersion = (this._deviceCatalogRequestVersion || 0) + 1
     this.cancelWeekChartDraw()
     this._summaryRequestVersion = (this._summaryRequestVersion || 0) + 1
     this._dayRequestVersion = (this._dayRequestVersion || 0) + 1
+    this._vitalDayRequestVersion = (this._vitalDayRequestVersion || 0) + 1
   },
 
   onResize() {
@@ -172,8 +180,11 @@ Page({
     if (this.data.activeView === 'calendar' && this.data.viewMode === 'day') {
       this.buildDayRecords(this.data.selectedDay)
     }
-    const glucoseDeviceId = this.data.glucoseSelectedDeviceId || undefined
-    return fetchGlucoseSummary({ year, month, ...weekRange, deviceId: glucoseDeviceId })
+    // 日历始终展示本人整月记录；当天自动选出的设备不能改变整月日期标记。
+    // 仅血糖视图使用设备筛选，日历下方的日明细继续按所选设备读取。
+    const glucoseDeviceId = this.data.activeView === 'glucose'
+      ? this.data.glucoseSelectedDeviceId || undefined : undefined
+    return fetchGlucoseSummary({ year, month, ...weekRange, ...(glucoseDeviceId ? { deviceId: glucoseDeviceId } : {}) })
       .then((summary) => {
         if (requestVersion !== this._summaryRequestVersion) return
         this._summary = summary
@@ -257,6 +268,8 @@ Page({
 
   loadGlucoseDayRecords(day) {
     const { year, month, glucoseSelectedDeviceId } = this.data
+    const calendarView = this.data.activeView === 'calendar'
+    const preferredDeviceId = calendarView ? this.data.daySelectedDeviceId : glucoseSelectedDeviceId
     const date = dateKey(year, month, day)
     const requestVersion = (this._dayRequestVersion || 0) + 1
     this._dayRequestVersion = requestVersion
@@ -264,6 +277,7 @@ Page({
       dayCompleted: 0, dayCompletion: 0, dayGlucoseAvg: '--' })
 
     const applyDayPayload = (deviceDay, mealDay, options, selectedDeviceId) => {
+      this._glucoseOptionsDate = date
       const glucoseByNode = {}
       ;(deviceDay.nodes || []).forEach((node) => {
         if (!node || !node.nodeCode) return
@@ -320,6 +334,7 @@ Page({
         dayLoading: false,
         dayLoadFailed: false
       }, () => {
+        this.refreshDayDeviceOptions()
         if (this._reminderFocusPending && this.data.reminderNodeCode && requestVersion === this._dayRequestVersion) {
           this._reminderFocusPending = false
           wx.pageScrollTo({ selector: '#reminder-node-' + this.data.reminderNodeCode, duration: 250 })
@@ -338,26 +353,29 @@ Page({
           deviceName: device.deviceName || '未命名设备',
           deviceCategory: String(device.deviceCategory || '').toUpperCase()
         }))
-        const nextId = pickGlucoseDeviceId(
+        const nextId = calendarView ? String(deviceId || '') : pickGlucoseDeviceId(
           options,
           deviceId || (deviceDay.selectedDeviceId ? String(deviceDay.selectedDeviceId) : '')
         )
-        if (allowReselect && nextId && nextId !== String(deviceId || '')) {
+        if (!calendarView && allowReselect && nextId && nextId !== String(deviceId || '')) {
           return fetchDay(nextId, false)
         }
-        applyDayPayload(deviceDay, mealDay, options, nextId)
+        // 日历统一设备筛选不允许服务端回退到其它设备的汇览数据。
+        const selectedExists = !calendarView || !nextId || options.some(item => item.deviceId === nextId)
+        applyDayPayload(selectedExists ? deviceDay : { ...deviceDay, nodes: [] }, mealDay, options, nextId)
       })
 
-    return fetchDay(glucoseSelectedDeviceId || '', true).catch((err) => {
+    return fetchDay(preferredDeviceId || '', true).catch((err) => {
       if (requestVersion !== this._dayRequestVersion) return
       this.setData({
+        glucoseDeviceOptions: [],
         dayRecords: [],
         dayCompleted: 0,
         dayCompletion: 0,
         dayGlucoseAvg: '--',
         dayLoading: false,
         dayLoadFailed: true
-      })
+      }, () => this.refreshDayDeviceOptions())
       if (!err || err.code !== 40100) {
         wx.showToast({ title: (err && err.message) || '当日记录加载失败', icon: 'none' })
       }
@@ -365,6 +383,7 @@ Page({
   },
 
   onGlucoseDeviceTap(e) {
+    if (this.data.activeView === 'calendar') return this.onDayDeviceTap(e)
     const deviceId = e.currentTarget.dataset.id == null ? '' : String(e.currentTarget.dataset.id)
     if (!deviceId || deviceId === String(this.data.glucoseSelectedDeviceId || '')) return
     this.setData({ glucoseSelectedDeviceId: deviceId }, () => {
@@ -387,8 +406,9 @@ Page({
       })
       return Promise.resolve()
     }
-    const { year, month, deviceCategoryKey, vitalSelectedDeviceId } = this.data
-    const tab = DEVICE_CATEGORY_TABS.find((item) => item.key === deviceCategoryKey) || DEVICE_CATEGORY_TABS[0]
+    const { year, month, deviceCategoryKey } = this.data
+    const vitalSelectedDeviceId = this.data.daySelectedDeviceId
+    const tab = this.data.deviceCategoryTabs.find((item) => item.key === deviceCategoryKey) || DEVICE_CATEGORY_TABS[0]
     const date = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
     const requestVersion = (this._vitalDayRequestVersion || 0) + 1
     this._vitalDayRequestVersion = requestVersion
@@ -410,8 +430,8 @@ Page({
             categoryLabel: DEVICE_CATEGORY_LABELS[category] || category || '设备'
           }
         })
-        const selectedFromApi = payload.selectedDeviceId ? String(payload.selectedDeviceId) : ''
-        const devices = (payload.devices || []).map((device) => {
+        const selectedExists = !vitalSelectedDeviceId || options.some(item => item.deviceId === vitalSelectedDeviceId)
+        const devices = (selectedExists ? payload.devices || [] : []).map((device) => {
           const category = String(device.deviceCategory || '').toUpperCase()
           return {
             ...device,
@@ -421,11 +441,14 @@ Page({
         })
         this.setData({
           vitalDeviceOptions: options,
-          vitalSelectedDeviceId: selectedFromApi,
+          vitalSelectedDeviceId,
           vitalDevices: devices,
-          vitalOverview: payload.overview || { deviceCount: devices.length, sampleCount: 0, metricKinds: 0 },
+          vitalOverview: selectedExists && payload.overview ? payload.overview : { deviceCount: devices.length, sampleCount: 0, metricKinds: 0 },
           vitalLoading: false,
           vitalLoadFailed: false
+        }, () => {
+          this._vitalOptionsDate = date
+          this.refreshDayDeviceOptions()
         })
       })
       .catch((err) => {
@@ -436,7 +459,7 @@ Page({
           vitalOverview: { deviceCount: 0, sampleCount: 0, metricKinds: 0 },
           vitalLoading: false,
           vitalLoadFailed: true
-        })
+        }, () => this.refreshDayDeviceOptions())
         if (!err || err.code !== 40100) {
           wx.showToast({ title: (err && err.message) || '体征加载失败', icon: 'none' })
         }
@@ -444,19 +467,88 @@ Page({
   },
 
   onDeviceCategoryTap(e) {
-    const key = e.currentTarget.dataset.key
-    if (!key || key === this.data.deviceCategoryKey) return
-    this.setData({ deviceCategoryKey: key, vitalSelectedDeviceId: '' }, () => {
+    return this.selectDeviceCategory(e.currentTarget.dataset.key)
+  },
+
+  onPrevDeviceCategory() { return this.shiftDeviceCategory(-1) },
+  onNextDeviceCategory() { return this.shiftDeviceCategory(1) },
+
+  /** 设备区域的左右箭头仅切换类型，不改变日历选中的日期。 */
+  shiftDeviceCategory(offset) {
+    if (offset !== -1 && offset !== 1) return
+    const tabs = this.data.deviceCategoryTabs || []
+    if (!tabs.length) return
+    const index = Math.max(0, tabs.findIndex(item => item.key === this.data.deviceCategoryKey))
+    const next = (index + offset + tabs.length) % tabs.length
+    return this.selectDeviceCategory(tabs[next].key)
+  },
+
+  /** 分类按钮与左右箭头共用入口；旧分类请求失效，已选标签自动滚动到可见区域。 */
+  selectDeviceCategory(key) {
+    if (!(this.data.deviceCategoryTabs || []).some(item => item.key === key) || key === this.data.deviceCategoryKey) return
+    this._vitalDayRequestVersion = (this._vitalDayRequestVersion || 0) + 1
+    this._dayRequestVersion = (this._dayRequestVersion || 0) + 1
+    this.setData({
+      deviceCategoryKey: key, deviceCategoryAnchor: 'device-category-' + key,
+      daySelectedDeviceId: '', dayDeviceOptions: [],
+      vitalSelectedDeviceId: '', vitalDeviceOptions: [], vitalDevices: [],
+      vitalOverview: { deviceCount: 0, sampleCount: 0, metricKinds: 0 },
+      vitalLoading: false, vitalLoadFailed: false, expandedMealId: ''
+    }, () => {
       this.buildDayRecords(this.data.selectedDay)
     })
   },
 
   onVitalDeviceTap(e) {
-    const deviceId = e.currentTarget.dataset.id == null ? '' : String(e.currentTarget.dataset.id)
-    if (deviceId === String(this.data.vitalSelectedDeviceId || '')) return
-    this.setData({ vitalSelectedDeviceId: deviceId }, () => {
-      this.loadVitalDayRecords(this.data.selectedDay)
+    return this.onDayDeviceTap(e)
+  },
+
+  /** 设备名称取自完整绑定列表，不因当天无数据或当前筛选而消失。 */
+  loadBoundDeviceOptions() {
+    const version = this._deviceCatalogRequestVersion = (this._deviceCatalogRequestVersion || 0) + 1
+    this._boundDeviceOptions = []
+    this._dayOptionsScope = ''
+    return fetchMyDevices().then(list => {
+      if (version !== this._deviceCatalogRequestVersion) return
+      this._boundDeviceOptions = (Array.isArray(list) ? list : []).filter(item => item.bound !== false).map(item => ({
+        deviceId: String(item.id), deviceName: item.deviceName || '未命名设备',
+        deviceCategory: String(item.deviceCategory || '').toUpperCase()
+      }))
+      this.refreshDayDeviceOptions()
+    }).catch(() => {
+      // 设备目录不可用时仍保留从日记录中获取的真实设备选项。
+      if (version === this._deviceCatalogRequestVersion) this.refreshDayDeviceOptions()
     })
+  },
+
+  /** 合并完整绑定设备和历史快照；同日筛选返回的缩小列表不能移除其它选项。 */
+  refreshDayDeviceOptions() {
+    const key = this.data.deviceCategoryKey
+    const scope = `${this.data.year}-${this.data.month}-${this.data.selectedDay}-${key}`
+    if (this._dayOptionsScope !== scope) {
+      this._dayOptionsScope = scope
+      this._dayOptionCache = new Map()
+    }
+    const date = dateKey(this.data.year, this.data.month, this.data.selectedDay)
+    const glucoseOptions = this._glucoseOptionsDate === date ? this.data.glucoseDeviceOptions : []
+    const vitalOptions = this._vitalOptionsDate === date ? this.data.vitalDeviceOptions : []
+    const sources = key === 'ALL' ? [...glucoseOptions, ...vitalOptions]
+      : key === 'GLUCOSE' ? glucoseOptions : vitalOptions
+    const snapshotIds = new Set(sources.map(item => item.deviceId))
+    const catalog = (this._boundDeviceOptions || []).filter(item => key === 'ALL' || snapshotIds.has(item.deviceId)
+      || (key === 'GLUCOSE' ? ['CGM', 'BGM', 'PUMP', 'PEN'].includes(item.deviceCategory) : item.deviceCategory === key))
+    const unique = this._dayOptionCache
+    ;[...catalog, ...sources].forEach(item => { if (item.deviceId) unique.set(item.deviceId, item) })
+    this.setData({ dayDeviceOptions: [...unique.values()] })
+  },
+
+  /** 统一筛选当日的血糖及其它体征；空ID代表全部设备，不影响整月标记。 */
+  onDayDeviceTap(e) {
+    const deviceId = e.currentTarget.dataset.id == null ? '' : String(e.currentTarget.dataset.id)
+    if (deviceId === this.data.daySelectedDeviceId) return
+    if (deviceId && !this.data.dayDeviceOptions.some(item => item.deviceId === deviceId)) return
+    this.setData({ daySelectedDeviceId: deviceId, expandedMealId: '' })
+    return this.buildDayRecords(this.data.selectedDay)
   },
 
   onRetryVitals() {
@@ -482,7 +574,8 @@ Page({
   onSwitchToCalendar() {
     this.setData({ activeView: 'calendar', viewMode: 'day', showWeekPicker: false, expandedMealId: '' })
     this.cancelWeekChartDraw()
-    return this.buildDayRecords(this.data.selectedDay)
+    // 返回日历时重新读取整月汇总，同时废弃血糖视图尚未返回的设备统计。
+    return this.loadSummary()
   },
 
   onSwitchToGlucose() {
@@ -548,6 +641,7 @@ Page({
     if (year < 1970 || year > 2099) return
     const selectedDay = Math.min(this.data.selectedDay, new Date(year, this.data.month, 0).getDate())
     this._dayRequestVersion = (this._dayRequestVersion || 0) + 1
+    this._vitalDayRequestVersion = (this._vitalDayRequestVersion || 0) + 1
     this.setData({ year, selectedDay, viewMode: 'month', weekAnchorDate: '', dayLoading: false })
     return this.loadSummary()
   },
@@ -772,6 +866,7 @@ Page({
     if (mode === this.data.viewMode) return
     if (mode === 'month') {
       this._dayRequestVersion = (this._dayRequestVersion || 0) + 1
+      this._vitalDayRequestVersion = (this._vitalDayRequestVersion || 0) + 1
       this.setData({ viewMode: mode, dayLoading: false, expandedMealId: '' })
       return
     }

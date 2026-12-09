@@ -1,4 +1,6 @@
 # Chinese UI text<TAB>English. User-authored content is deliberately excluded.
+完成编辑后，返回资料页保存即可生效	Finish editing, then save your changes on the profile page.
+页面打开失败，请重试	Unable to open this page. Please try again.
 部分订单支付状态待核实，请稍后刷新	Some payment results are unconfirmed. Please refresh again later.
 记录	Records
 设备管理	Devices
@@ -2458,6 +2460,8 @@ SN：	SN:\s
 正在加载体征…	Loading vitals…
 体征加载失败	Failed to load vitals
 设备类型	Device type
+上一个设备类型	Previous device type
+下一个设备类型	Next device type
 全部设备	All devices
 设备数	Devices
 指标种类	Metric types

@@ -20,6 +20,9 @@ function createPage(options = {}) {
     '../../utils/locales/en': require('../../utils/locales/en'),
     '../../utils/constants': { GLUCOSE_NODES, getGlucoseStatus }, '../../utils/glucose-chart': chart,
     '../../services/api': {
+      fetchVitalsSummary: async () => ({ metrics: [], devices: [] }),
+      fetchGlucoseDeviceDay: async () => ({ nodes: [], deviceOptions: [] }),
+      fetchMyDevices: async () => [],
       fetchDayBoard: async () => options.board ? options.board() : { nodes: [] },
       fetchDayMeals: async () => options.meals ? options.meals() : { meals: [] },
       fetchGlucoseRecords: async (query) => {
@@ -103,8 +106,8 @@ test('提醒弹窗移除原生Canvas且取消旧绘图和触摸，关闭后按�
   assert.ok(page._chartGeometry)
   const template = fs.readFileSync(path.join(directory, 'ai.wxml'), 'utf8')
   assert.ok(template.includes('bind:visibilitychange="onReminderVisibilityChange"'))
-  assert.ok(template.includes('<view wx:if="{{noticeVisible || navigationGuideVisible}}" class="chart-canvas"></view>'))
-  assert.ok(template.includes('<canvas wx:else'))
+  assert.ok(template.includes('chart-canvas-parked'))
+  assert.ok(template.includes('noticeVisible || navigationGuideVisible || devicePickerVisible'))
 })
 
 test('首次进入引导期间Canvas不穿透，完成后恢复绘图且提醒弹窗仍可独立阻止绘制', () => {
@@ -214,7 +217,7 @@ test('mmol/L画在最高纵轴刻度上方，六刻度曲线仍保留完整九�
   }
   assert.ok(template.includes('wx:for="{{nodes}}"'))
   assert.ok(template.includes('bindtap="onNodeTap"'))
-  assert.ok(template.includes('bindtap="onAddDevice"'))
+  assert.ok(template.includes('bindtap="onDeviceEntryTap"'))
   const styles = fs.readFileSync(path.join(directory, 'ai.wxss'), 'utf8')
   assert.match(styles, /\.chart-canvas\s*\{[^}]*height: 220rpx/)
   assert.match(styles, /\.node\s*\{[^}]*min-height: 140rpx/)
@@ -303,6 +306,39 @@ test('页面滚动后client坐标使用新视口位置，点击仍命中原曲�
   state.rect.top = 30
   tap(page, { clientX: state.rect.left + point.x, clientY: state.rect.top + point.y })
   assert.equal(page.data.chartSelection.value, 6.2)
+})
+
+test('整页纵向滑动保持当前内容，左右滑动和圆点仍能查看其它体征', () => {
+  const { page } = createPage()
+  let loaded = 0
+  page.loadVitalSummary = () => { loaded++ }
+  const gesture = (x, y, endX, endY) => {
+    page.onRecordTouchStart({ touches: [{ clientX: x, clientY: y }] })
+    page.onRecordTouchEnd({ changedTouches: [{ clientX: endX, clientY: endY }] })
+  }
+  gesture(200, 300, 205, 100)
+  assert.equal(page.data.recordPageIndex, 0)
+  gesture(300, 200, 100, 205)
+  assert.equal(page.data.recordPageIndex, 1)
+  assert.equal(loaded, 1)
+  gesture(100, 200, 300, 205)
+  assert.equal(page.data.recordPageIndex, 0)
+  page.onRecordDotTap({ currentTarget: { dataset: { index: 1 } } })
+  assert.equal(page.data.recordPageIndex, 1)
+  assert.equal(loaded, 2)
+})
+
+test('取消、多指和设备面板遮罩期间的手势不切换记录页', () => {
+  for (const action of ['cancel', 'multi', 'picker', 'hide']) {
+    const { page } = createPage()
+    page.onRecordTouchStart({ touches: [{ clientX: 300, clientY: 100 }] })
+    if (action === 'cancel') page.onRecordTouchCancel()
+    if (action === 'multi') page.onRecordTouchStart({ touches: [{}, {}] })
+    if (action === 'picker') page.data.devicePickerVisible = true
+    if (action === 'hide') page.onHide()
+    page.onRecordTouchEnd({ changedTouches: [{ clientX: 100, clientY: 100 }] })
+    assert.equal(page.data.recordPageIndex, 0, action)
+  }
 })
 
 test('晚返回的触摸矩形查询在离开页面或刷新图表后失效', () => {

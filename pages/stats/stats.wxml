@@ -116,15 +116,14 @@
 
   <view wx:if="{{activeView === 'calendar' && viewMode === 'day'}}" class="card day-details-card">
       <view class="section-title">{{i18n.t("设备类型", locale)}}</view>
-      <view class="day-detail-nav">
-        <text class="month-btn ui-interactive" bindtap="onPrevDay" hover-class="ui-pressed" hover-start-time="0" hover-stay-time="90" hover-stop-propagation="{{true}}">‹</text>
-        <text class="day-detail-date">{{i18n.t((year) + "年" + (month) + "月" + (selectedDay) + "日", locale)}}</text>
-        <text class="month-btn ui-interactive" bindtap="onNextDay" hover-class="ui-pressed" hover-start-time="0" hover-stay-time="90" hover-stop-propagation="{{true}}">›</text>
-      </view>
-      <scroll-view scroll-x class="device-category-tabs" enhanced show-scrollbar="{{false}}">
+      <view class="device-category-navigation">
+        <text class="month-btn device-category-arrow ui-interactive" bindtap="onPrevDeviceCategory" aria-role="button" aria-label="{{i18n.t('上一个设备类型', locale)}}" hover-class="ui-pressed" hover-start-time="0" hover-stay-time="90" hover-stop-propagation="{{true}}">‹</text>
+        <scroll-view scroll-x class="device-category-tabs" enhanced show-scrollbar="{{false}}" scroll-into-view="{{deviceCategoryAnchor}}" scroll-with-animation="{{true}}">
+        <view class="device-category-list">
         <view
           wx:for="{{deviceCategoryTabs}}"
           wx:key="key"
+          id="device-category-{{item.key}}"
           class="device-category-tab {{deviceCategoryKey === item.key ? 'on' : ''}} ui-interactive"
           data-key="{{item.key}}"
           bindtap="onDeviceCategoryTap"
@@ -134,25 +133,22 @@
           hover-stop-propagation="{{true}}">
           {{i18n.t((item.label), locale)}}
         </view>
+        </view>
+        </scroll-view>
+        <text class="month-btn device-category-arrow ui-interactive" bindtap="onNextDeviceCategory" aria-role="button" aria-label="{{i18n.t('下一个设备类型', locale)}}" hover-class="ui-pressed" hover-start-time="0" hover-stay-time="90" hover-stop-propagation="{{true}}">›</text>
+      </view>
+
+      <scroll-view scroll-x enhanced show-scrollbar="{{false}}" class="vital-device-tabs">
+        <view class="vital-device-tabs-inner">
+          <view class="vital-device-tab {{!daySelectedDeviceId ? 'on' : ''}} ui-interactive" data-id="" bindtap="onDayDeviceTap" hover-class="ui-pressed">{{i18n.t('全部设备', locale)}}</view>
+          <view wx:for="{{dayDeviceOptions}}" wx:key="deviceId"
+            class="vital-device-tab {{daySelectedDeviceId === item.deviceId ? 'on' : ''}} ui-interactive"
+            data-id="{{item.deviceId}}" bindtap="onDayDeviceTap" hover-class="ui-pressed">{{i18n.t(item.deviceName, locale)}}</view>
+        </view>
       </scroll-view>
 
       <block wx:if="{{deviceCategoryKey === 'GLUCOSE' || deviceCategoryKey === 'ALL'}}">
         <view wx:if="{{deviceCategoryKey === 'ALL'}}" class="section-title day-section-title">{{i18n.t("血糖九时段", locale)}}</view>
-        <scroll-view wx:if="{{glucoseDeviceOptions.length}}" scroll-x enhanced show-scrollbar="{{false}}" class="vital-device-tabs">
-          <view class="vital-device-tabs-inner">
-            <view
-              wx:for="{{glucoseDeviceOptions}}"
-              wx:key="deviceId"
-              class="vital-device-tab {{glucoseSelectedDeviceId === item.deviceId ? 'on' : ''}} ui-interactive"
-              data-id="{{item.deviceId}}"
-              bindtap="onGlucoseDeviceTap"
-              hover-class="ui-pressed"
-              hover-start-time="0"
-              hover-stay-time="90"
-              hover-stop-propagation="{{true}}">{{i18n.t((item.deviceName), locale)}}</view>
-          </view>
-        </scroll-view>
-        <view wx:if="{{deviceCategoryKey === 'ALL' && glucoseSelectedDeviceId}}" class="calendar-tip device-filter-tip">{{i18n.t("仅筛选血糖快照，与下方体征设备互不影响。", locale)}}</view>
         <view class="metric-row day-detail-metrics">
           <view class="metric-box">
             <text class="metric-val">{{i18n.t((dayLoading || dayLoadFailed ? '—' : dayCompleted + '/9'), locale)}}</text>
@@ -224,30 +220,7 @@
       </block>
 
       <block wx:if="{{deviceCategoryKey !== 'GLUCOSE'}}">
-        <view wx:if="{{deviceCategoryKey === 'ALL'}}" class="section-title day-section-title">{{i18n.t("其它体征", locale)}}</view>
-        <scroll-view wx:if="{{vitalDeviceOptions.length}}" scroll-x enhanced show-scrollbar="{{false}}" class="vital-device-tabs">
-          <view class="vital-device-tabs-inner">
-            <view
-              class="vital-device-tab {{!vitalSelectedDeviceId ? 'on' : ''}} ui-interactive"
-              data-id=""
-              bindtap="onVitalDeviceTap"
-              hover-class="ui-pressed"
-              hover-start-time="0"
-              hover-stay-time="90"
-              hover-stop-propagation="{{true}}">{{i18n.t("全部设备", locale)}}</view>
-            <view
-              wx:for="{{vitalDeviceOptions}}"
-              wx:key="deviceId"
-              class="vital-device-tab {{vitalSelectedDeviceId === item.deviceId ? 'on' : ''}} ui-interactive"
-              data-id="{{item.deviceId}}"
-              bindtap="onVitalDeviceTap"
-              hover-class="ui-pressed"
-              hover-start-time="0"
-              hover-stay-time="90"
-              hover-stop-propagation="{{true}}">{{i18n.t((item.deviceName), locale)}}</view>
-          </view>
-        </scroll-view>
-        <view wx:if="{{deviceCategoryKey === 'ALL' && vitalSelectedDeviceId}}" class="calendar-tip device-filter-tip">{{i18n.t("仅筛选下方体征，与血糖设备互不影响。", locale)}}</view>
+        <view wx:if="{{deviceCategoryKey === 'ALL'}}" class="section-title day-section-title day-section-divider">{{i18n.t("其它体征", locale)}}</view>
         <view class="metric-row day-detail-metrics">
           <view class="metric-box">
             <text class="metric-val">{{i18n.t((vitalLoading || vitalLoadFailed ? '—' : vitalOverview.deviceCount), locale)}}</text>

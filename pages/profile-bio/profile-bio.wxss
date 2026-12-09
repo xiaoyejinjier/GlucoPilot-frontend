@@ -1,0 +1,9 @@
+.signature-card { padding:32rpx 28rpx; }
+.signature-label { display:block; margin-bottom:24rpx; color:var(--ink); font-size:var(--fs-body); font-weight:700; }
+/* 横线按文字行高重复，输入区随内容增高，空内容也只保留一行。 */
+.signature-line { font-size:var(--fs-body); background-image:linear-gradient(to bottom, transparent calc(100% - 1px), var(--line) 0); background-size:100% 1.8em; background-repeat:repeat-y; }
+.signature-input { display:block; width:100%; min-height:1.8em; margin:0; padding:0; border:0; border-radius:0; background:transparent; color:var(--ink); font-size:var(--fs-body); line-height:1.8; }
+.signature-placeholder { color:var(--hint); font-size:var(--fs-body); line-height:1.8; }
+.signature-count { display:flex; justify-content:flex-end; margin-top:12rpx; color:var(--muted); font-size:var(--fs-small); }
+.signature-note { display:block; margin-top:24rpx; color:var(--muted); font-size:var(--fs-small); line-height:1.6; }
+.signature-actions { margin-top:32rpx; }
