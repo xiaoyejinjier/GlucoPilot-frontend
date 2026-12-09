@@ -60,6 +60,10 @@
             <text wx:if="{{item.pending && !item.content}}" class="wx-typing">{{i18n.t("正在思考…", locale)}}</text>
             <chat-markdown wx:elif="{{item.role !== 'user'}}" content="{{item.content}}" pending="{{item.pending}}"></chat-markdown>
             <text wx:else>{{item.content}}</text>
+            <!-- 播报：只给"已经完成、且不是错误"的回答；流式过程中不出现，避免念到一半改口 -->
+            <view wx:if="{{item.role !== 'user' && !item.pending && !item.error && item.content}}" class="wx-msg-actions">
+              <speech-play text="{{item.content}}" label="{{i18n.t('播报', locale)}}" stop-label="{{i18n.t('停止', locale)}}"></speech-play>
+            </view>
             <view wx:if="{{item.error && !item.history && !sessionReadOnly}}" class="wx-retry ui-interactive" data-id="{{item.id}}" bindtap="onRetry" hover-class="ui-pressed" hover-start-time="0" hover-stay-time="90" hover-stop-propagation="{{true}}">{{i18n.t("重新生成", locale)}}</view>
           </block>
         </view>

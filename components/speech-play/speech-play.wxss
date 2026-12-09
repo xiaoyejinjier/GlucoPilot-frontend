@@ -1,0 +1,89 @@
+/* 播报按钮：与「重新生成」同一视觉层级，弱于正文，强于纯文字链接 */
+.speech-play {
+  display: inline-flex;
+  align-items: center;
+  gap: 6rpx;
+  padding: 6rpx 16rpx;
+  border-radius: 999rpx;
+  background: rgba(31, 78, 121, 0.06);
+  color: #1f4e79;
+  font-size: 24rpx;
+  line-height: 1;
+}
+
+.speech-play--pressed {
+  background: rgba(31, 78, 121, 0.14);
+}
+
+.speech-play.is-playing {
+  background: rgba(31, 78, 121, 0.12);
+}
+
+.speech-play.is-disabled {
+  opacity: 0.45;
+}
+
+.speech-play__label {
+  font-size: 24rpx;
+}
+
+/* 三角形用边框画，避免引入图标资源 */
+.speech-play__triangle {
+  width: 0;
+  height: 0;
+  border-top: 10rpx solid transparent;
+  border-bottom: 10rpx solid transparent;
+  border-left: 16rpx solid currentColor;
+}
+
+/* 播放中：三根跳动的竖条，代替「停止」方块（更符合"正在出声"的直觉） */
+.speech-play__bar {
+  display: flex;
+  align-items: flex-end;
+  gap: 3rpx;
+  height: 20rpx;
+}
+
+.speech-play__wave {
+  width: 4rpx;
+  height: 8rpx;
+  border-radius: 2rpx;
+  background: currentColor;
+  animation: speech-play-wave 900ms ease-in-out infinite;
+}
+
+.speech-play__wave:nth-child(2) {
+  height: 16rpx;
+  animation-delay: 150ms;
+}
+
+.speech-play__wave:nth-child(3) {
+  height: 11rpx;
+  animation-delay: 300ms;
+}
+
+/* loading：一圈细描边转圈，比三个点更安静 */
+.speech-play__spinner {
+  width: 20rpx;
+  height: 20rpx;
+  border: 3rpx solid rgba(31, 78, 121, 0.25);
+  border-top-color: #1f4e79;
+  border-radius: 50%;
+  animation: speech-play-spin 700ms linear infinite;
+}
+
+@keyframes speech-play-wave {
+  0%,
+  100% {
+    transform: scaleY(0.6);
+  }
+  50% {
+    transform: scaleY(1.4);
+  }
+}
+
+@keyframes speech-play-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

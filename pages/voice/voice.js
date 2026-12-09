@@ -2,6 +2,7 @@ const { applyDisplayToCurrentPage } = require('../../utils/display')
 const api = require('../../services/api')
 const { t } = require('../../utils/locales/en')
 const media = require('../../utils/media')
+const speechPlayer = require('../../utils/speech-player')
 const { getToken } = require('../../utils/request')
 const { SESSION_STATUS, DEFAULT_TITLE, sessionGate, gateFromError, toIdString } = require('../../utils/chat-sessions')
 const app = getApp()
@@ -99,11 +100,45 @@ Page({
     }
     // 直接续聊当前会话，不再接受历史选择或强制新建的跳转意图。
     if (!this.data.historyReady) this.loadHistory()
+    if (!this._ttsLoaded) {
+      this._ttsLoaded = true
+      this.loadTtsSetting()
+    }
+  },
+
+  /** 只取一次自动播报开关：它是低频设置，没必要每次进页面都拉。 */
+  loadTtsSetting() {
+    api
+      .fetchMe()
+      .then((me) => {
+        const settings = (me && me.settings) || {}
+        this._ttsAutoPlay = !!settings.ttsAutoPlay
+        this._ttsVoice = settings.ttsVoice || ''
+      })
+      .catch(() => {
+        // 设置拉不到就当关着：宁可不自动出声，也不要凭空念起来
+        this._ttsAutoPlay = false
+      })
+  },
+
+  /**
+   * 自动播报：只在用户打开开关、且这条回答确实有正文时才念。
+   * 失败静默——自动播报是增值功能，不该因为它弹错误打断阅读。
+   */
+  maybeAutoSpeak(text) {
+    if (!this._ttsAutoPlay) return
+    const content = String(text || '').trim()
+    if (!content) return
+    api
+      .synthesizeSpeech({ text: content, voice: this._ttsVoice || undefined })
+      .then((data) => speechPlayer.play(data))
+      .catch((err) => console.warn('[voice] 自动播报失败', err))
   },
 
   onReady() { this.refreshChatViewport() },
 
   onHide() {
+    speechPlayer.stop()
     this._speechHeld = false
     this._speechStarted = false
     this.setData({ voiceMode: false, speechVisible: false, holdingSpeech: false })
@@ -118,6 +153,7 @@ Page({
   },
 
   onUnload() {
+    speechPlayer.stop()
     this._disposed = true
     this._visible = false
     this._historyVersion += 1
@@ -403,6 +439,8 @@ Page({
       wx.showToast({ title: '正在回复中，请稍候', icon: 'none' })
       return
     }
+    // 用户开始新一轮提问：先把上一条的播报停掉，别让旧声音盖住新回答
+    speechPlayer.stop()
     this.setData({ inputValue: '' })
     this.sendText(text)
   },
@@ -598,6 +636,7 @@ Page({
       finishReason
     }))
     this.setData({ sending: false, scrollIntoView: 'msg-bottom' })
+    this.maybeAutoSpeak(contentText)
     if (finishReason === 2) {
       wx.showToast({ title: '回复过长被截断', icon: 'none' })
     }

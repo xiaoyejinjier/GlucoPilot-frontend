@@ -821,6 +821,14 @@ function transcribeSpeech(payload) {
   return post('/speech-transcriptions', payload, { auth: true, timeout: 60000 })
 }
 
+/**
+ * 语音播报：把一段回答合成成音频，返回 { assetKey, audioUrl, chars, cached }。
+ * 命中服务端缓存时是毫秒级返回，重复点同一条不会重复计费。
+ */
+function synthesizeSpeech(payload) {
+  return post('/speech-syntheses', payload, { auth: true, timeout: 30000 })
+}
+
 /** ---------- statistics ---------- */
 function fetchGlucoseSummary(params) {
   const data = {}
@@ -944,6 +952,7 @@ module.exports = {
   fetchGlucoseSummary,
   fetchGlucoseDeviceDay,
   transcribeSpeech,
+  synthesizeSpeech,
   mapNewsItem,
   mapBanner,
   mapFood

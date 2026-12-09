@@ -1,0 +1,16 @@
+<view
+  class="speech-play {{text ? '' : 'is-disabled'}} {{phase === 'playing' ? 'is-playing' : ''}}"
+  bindtap="onTap"
+  hover-class="{{text ? 'speech-play--pressed' : ''}}"
+  hover-start-time="0"
+  hover-stay-time="90"
+>
+  <view wx:if="{{phase === 'loading'}}" class="speech-play__spinner"></view>
+  <view wx:elif="{{phase === 'playing'}}" class="speech-play__bar">
+    <view class="speech-play__wave"></view>
+    <view class="speech-play__wave"></view>
+    <view class="speech-play__wave"></view>
+  </view>
+  <view wx:else class="speech-play__triangle"></view>
+  <text class="speech-play__label">{{phase === 'playing' ? stopLabel : label}}</text>
+</view>

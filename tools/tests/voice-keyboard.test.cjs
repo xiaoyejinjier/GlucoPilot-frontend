@@ -17,8 +17,9 @@ function createPage(options = {}) {
   const dependencies = {
     '../../utils/locales/en': require('../../utils/locales/en'),
     '../../utils/display': { applyDisplayToCurrentPage() {} },
-    '../../services/api': { getOrCreateChatSession: async () => ({ id: 1 }) },
+    '../../services/api': { getOrCreateChatSession: async () => ({ id: 1 }), fetchMe: async () => ({ settings: { ttsAutoPlay: false } }) },
     '../../utils/media': {},
+    '../../utils/speech-player': { stop() {}, play: () => Promise.resolve(), subscribe: () => () => {} },
     '../../utils/chat-sessions': require('../../utils/chat-sessions'),
     '../../utils/request': { getToken: () => 'test-token' }
   }
