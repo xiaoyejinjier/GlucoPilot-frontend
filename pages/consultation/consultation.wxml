@@ -4,7 +4,7 @@
   <view class="consult-hero">
     <view class="consult-hero-topline">
       <text class="consult-kicker">{{i18n.t('糖友问诊',locale)}}</text>
-      <view class="consult-hero-doctor" bindtap="onDoctor" aria-role="button" hover-class="ui-pressed">{{i18n.t('医生工作台',locale)}} ›</view>
+      <view class="consult-hero-doctor" bindtap="onDoctor" aria-role="button" hover-class="ui-pressed">{{i18n.t('医生资质申请',locale)}} ›</view>
     </view>
     <text class="consult-hero-title">{{i18n.t('有疑问，向医生问一问',locale)}}</text>
     <text class="consult-hero-note">{{i18n.t('说清你的困扰，等待医生回应。问诊单出具后，可按需查看完整建议。',locale)}}</text>
