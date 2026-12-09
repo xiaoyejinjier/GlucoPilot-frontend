@@ -345,6 +345,53 @@ test('后台新增分类立即成为社区和发文选项，其他改为＋并�
  assert.match(composeTemplate,/onOpenMyTags/);assert.match(composeTemplate,/selectedTags/);assert.equal(composeTemplate.includes('other-tag-title'),false);editor.page.onUnload()
 })
 
+test('首页标签栏合并官方、用户及本机历史时按编号和标准化名称去重，保留官方筛选编号',async()=>{
+  const tags=[
+    {code:'diet',name:'饮食控糖',type:'OFFICIAL'},
+    {code:'diet',name:'饮食控糖',type:'OFFICIAL'},
+    {code:'topic_diet_copy',name:' 饮食控糖 ',type:'OFFICIAL'},
+    {code:'custom_diet',name:'饮食控糖',type:'USER'},
+    {code:'other',name:'其他',type:'OFFICIAL'},
+    {code:'custom_gi',name:'ＧＩ',type:'USER'},
+    {code:'custom_disabled',name:'停用标签',type:'USER',enabled:0}
+  ]
+  const storage=new Map([['articleTags:u1',['饮食控糖','GI','周末记录','停用标签']]])
+  const feed=page('index',{
+    fetchCommunityTags:async()=>tags,
+    fetchMyCommunityTags:async()=>[
+      {code:'custom_gi_copy',name:'gi',type:'USER',enabled:1},
+      {code:'custom_weekend',name:'周末记录',type:'USER',enabled:1},
+      {code:'custom_disabled',name:'停用标签',type:'USER',enabled:0}
+    ]
+  },{storage})
+  await flush()
+  assert.deepEqual(Array.from(feed.page.data.tags,t=>t.code),['diet','other'])
+  assert.deepEqual(Array.from(feed.page.data.otherTags,t=>t.code),['custom_gi','custom_weekend'])
+  assert.equal(feed.page.data.otherTags[0].name,'GI')
+  await feed.page.loadTags()
+  assert.equal(feed.page.data.tags.length+feed.page.data.otherTags.length,4)
+  feed.page.onTag({currentTarget:{dataset:{code:'diet'}}});await flush()
+  assert.equal(feed.state.calls.filter(c=>c.key==='fetchCommunityArticles').at(-1).args[0].tag,'diet')
+  feed.page.onUnload()
+})
+
+test('已选同名重复标签刷新后切到保留的标签编号，移出常用后历史记录不重新补出同名项',async()=>{
+  const tags=[{code:'diet',name:'饮食控糖',type:'OFFICIAL'},{code:'topic_diet_copy',name:' 饮食控糖 ',type:'OFFICIAL'},
+    {code:'custom_diet',name:'饮食控糖',type:'USER'},{code:'other',name:'其他',type:'OFFICIAL'}]
+  const feed=page('index',{fetchCommunityTags:async()=>tags});await flush()
+  feed.page.setData({activeTag:'topic_diet_copy'})
+  await feed.page.loadTags();await flush()
+  assert.equal(feed.page.data.activeTag,'diet')
+  assert.equal(feed.state.calls.filter(c=>c.key==='fetchCommunityArticles').at(-1).args[0].tag,'diet')
+  feed.state.storage.set('articleTagsUnpinned:u1',['饮食控糖'])
+  feed.state.storage.set('articleTags:u1',['饮食控糖'])
+  await feed.page.loadTags();await flush()
+  assert.deepEqual(Array.from(feed.page.data.tags,t=>t.code),['other'])
+  assert.equal(feed.page.data.otherTags.length,0)
+  assert.equal(feed.page.data.activeTag,'')
+  feed.page.onUnload()
+})
+
 test('发文页点＋进入全部标签页，首页官方默认常用，编辑态可加减并回填',async()=>{
   const tags=[{code:'diet',name:'饮食控糖',type:'OFFICIAL'},{code:'other',name:'其他',type:'OFFICIAL'},{code:'custom_breakfast',name:'早餐搭配',type:'USER'}]
   const editor=page('community-compose',{fetchCommunityTags:async()=>tags,fetchMyCommunityTags:async()=>[{code:'custom_breakfast',name:'早餐搭配',type:'USER',enabled:1}]});await flush()
@@ -413,9 +460,23 @@ test('移出常用后首页话题栏同步隐藏，加回后恢复且＋始终�
   assert.ok(manager.page.data.frequentTags.some(t=>t.code==='diet'))
   const restored=page('index',{fetchCommunityTags:async()=>tags},{storage:manager.state.storage});await flush()
   assert.deepEqual(Array.from(restored.page.data.tags,t=>t.code).sort(),['diet','other'])
+  restored.page.onTag({currentTarget:{dataset:{code:'other'}}});await flush()
+  assert.equal(restored.page.data.otherSelected,true)
   manager.page.onRemoveFrequent({currentTarget:{dataset:{key:'c:other'}}});await flush()
   const keepPlus=page('index',{fetchCommunityTags:async()=>tags},{storage:manager.state.storage});await flush()
-  assert.ok(keepPlus.page.data.tags.some(t=>t.code==='other'))
+  assert.equal(keepPlus.page.data.tags.some(t=>t.code==='other'),false)
+  assert.equal(manager.page.data.frequentTags.some(t=>t.code==='other'),false)
+  assert.ok(manager.page.data.catalogTags.some(t=>t.code==='other'&&!t.pinned))
+  await restored.page.loadTags();await flush()
+  assert.equal(restored.page.data.activeTag,'')
+  assert.equal(restored.page.data.otherSelected,false)
+  assert.equal(restored.state.calls.filter(c=>c.key==='fetchCommunityArticles').at(-1).args[0].tag,'')
+  manager.page.onAddFrequent({currentTarget:{dataset:{key:'c:other'}}});await flush()
+  await keepPlus.page.loadTags()
+  assert.equal(keepPlus.page.data.tags.filter(t=>t.code==='other').length,1)
+  await keepPlus.page.loadTags()
+  assert.equal(keepPlus.page.data.tags.filter(t=>t.code==='other').length,1)
+  assert.match(fs.readFileSync(path.join(root,'pages/index/index.wxml'),'utf8'),/data-code="__manage__"/)
   manager.page.onUnload();feed.page.onUnload();restored.page.onUnload();keepPlus.page.onUnload()
 })
 

@@ -1,7 +1,7 @@
 const api = require('../../services/api')
 const { mapField } = require('../../utils/remote-image')
 const social = require('../../utils/community')
-const { TAGS, reportUrl } = require('../../utils/publication')
+const { normalizeTag, reportUrl } = require('../../utils/publication')
 const tagHistory = require('../../utils/article-tags')
 const customTagCode = require('../../utils/custom-tag-code')
 const { applyDisplayToCurrentPage } = require('../../utils/display')
@@ -27,6 +27,7 @@ Page({
     else if (this.data.loading) this.setData({ loading: false })
     this.loadTags()
   },
+  /** 官方、用户和本机历史按编号及标准化名称合并；同名项优先保留官方筛选编号。 */
   async loadTags() {
     const version=this._communityVersion,run=this._tagRun=(this._tagRun||0)+1
     try {
@@ -34,35 +35,33 @@ Page({
       if(!social.active(this,version)||run!==this._tagRun)return
       const rows=Array.isArray(catalog)?catalog:[], mineRows=Array.isArray(mine)?mine:[]
       const isUser=t=>t && (t.type==='USER'||String(t.code||'').startsWith('custom_'))
-      const unpinned=new Set(tagHistory.unpinned().map(n=>String(n).toLowerCase()))
-      const hidden=new Set(tagHistory.hidden().map(n=>String(n).toLowerCase()))
-      const tags=rows.filter(t=>!isUser(t)).filter(t=>t.code==='other'||!unpinned.has(String(t.name).toLowerCase()))
-      const byCode=new Map(), byName=new Map()
-      const put=(t)=>{
-        if(!t)return
-        const name=String(t.name||'').trim()
-        const nameKey=name.toLowerCase()
-        if(!name||hidden.has(nameKey))return
-        let code=String(t.code||'')
-        if(!code) code=customTagCode.fromName(name)
-        if(!code||byCode.has(code))return
-        const row={ code, name, type:'USER', enabled: t.enabled == null ? 1 : t.enabled }
-        byCode.set(code, row)
-        byName.set(nameKey, row)
+      const enabled=t=>t && ![0,'0',false].includes(t.enabled)
+      const nameKey=name=>normalizeTag(name).toLowerCase()
+      const unpinned=new Set(tagHistory.unpinned().map(nameKey))
+      const hidden=new Set([...tagHistory.hidden(), ...rows.concat(mineRows).filter(t=>t&&!enabled(t)).map(t=>t.name)].map(nameKey))
+      const byCode=new Map(), byName=new Map(), aliases=new Map(), official=[], otherTags=[]
+      const put=(t,target)=>{
+        if(!enabled(t))return
+        const name=normalizeTag(t.name),key=nameKey(name),user=isUser(t)
+        if(!name||(user&&hidden.has(key)))return
+        const code=String(t.code||'').trim()||(user?customTagCode.fromName(name):'')
+        if(!code)return
+        const prior=byCode.get(code)||byName.get(key)
+        if(prior){aliases.set(code,prior.code);return}
+        const row={...t,code,name,type:user?'USER':'OFFICIAL'}
+        byCode.set(code,row);byName.set(key,row);target.push(row)
       }
-      ;[...rows.filter(isUser), ...mineRows.filter(t=>isUser(t) && t.enabled!==0)].forEach(put)
-      tagHistory.list().forEach(name=>{
-        const key=String(name).toLowerCase()
-        if(hidden.has(key)||byName.has(key))return
-        put({ name, code: customTagCode.fromName(name), type:'USER', enabled:1 })
-      })
-      const otherTags=Array.from(byCode.values())
-      const removed=!!(this.data.activeTag&&this.data.activeTag!=='other'&&!(
-        tags.some(t=>t.code===this.data.activeTag)||
-        otherTags.some(t=>t.code===this.data.activeTag)
-      ))
-      this.setData({tags,otherTags,tagsError:'',...(removed?{activeTag:'',otherSelected:false}: {})})
-      if(removed)this.load(true)
+      // 官方先占同名项；即使已移出常用，也不能由本机历史重新补成自建标签。
+      rows.filter(t=>t&&!isUser(t)).forEach(t=>put(t,official))
+      rows.filter(isUser).concat(mineRows.filter(isUser)).forEach(t=>put(t,otherTags))
+      tagHistory.list().forEach(name=>put({name,type:'USER',enabled:1},otherTags))
+      // “其他”与普通标签遵循相同的常用设置，不强制重新显示。
+      const tags=official.filter(t=>!unpinned.has(nameKey(t.name)))
+      const priorActive=this.data.activeTag,canonical=aliases.get(priorActive)||priorActive
+      const activeTag=!canonical||tags.concat(otherTags).some(t=>t.code===canonical)?canonical:''
+      const changed=activeTag!==priorActive
+      this.setData({tags,otherTags,tagsError:'',...(changed?{activeTag,otherSelected:activeTag==='other'}:{})})
+      if(changed)this.load(true)
     }catch(error){if(social.active(this,version)&&run===this._tagRun)this.setData({tagsError:'标签加载失败，点击重试'})}
   },
   onHide() { social.end(this); this._loadRun = (this._loadRun || 0) + 1 },
