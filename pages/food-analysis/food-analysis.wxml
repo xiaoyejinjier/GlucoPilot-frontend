@@ -57,12 +57,21 @@
           <view class="nutri-tags">
             <text wx:for="{{item.tags}}" wx:for-item="tag" wx:key="*this" class="nutri-tag {{tag === '配料' ? 'is-ingredient' : ''}}">{{i18n.t((tag), locale)}}</text>
             <text wx:if="{{item.estimate}}" class="nutri-tag is-estimate">{{i18n.t("估算", locale)}}</text>
-            <text class="nutri-tag nutri-gi {{item.hasGi ? '' : 'is-empty'}}">GI {{item.giText}}</text>
           </view>
         </view>
         <view class="nutri-facts">
-          <text class="nutri-fact is-carbs">{{i18n.t("碳水", locale)}} {{item.carbsText}}</text>
-          <text class="nutri-fact is-kcal">{{i18n.t("热量", locale)}} {{item.caloriesText}}</text>
+          <view class="nutri-fact is-carbs">
+            <text class="nutri-fact-label">{{i18n.t("碳水", locale)}}</text>
+            <text class="nutri-fact-value">{{item.carbsText}}</text>
+          </view>
+          <view class="nutri-fact is-kcal">
+            <text class="nutri-fact-label">{{i18n.t("热量", locale)}}</text>
+            <text class="nutri-fact-value">{{item.caloriesText}}</text>
+          </view>
+          <view class="nutri-fact is-gi">
+            <text class="nutri-fact-label">GI</text>
+            <text class="nutri-fact-value {{item.hasGi ? '' : 'is-empty'}}">{{item.giText}}</text>
+          </view>
         </view>
       </view>
     </view>
@@ -70,17 +79,10 @@
     <text class="nutri-note">{{i18n.t("每 100g 食材的参考值；GI 取自食品库，— 表示暂无数据；整餐合计与烹调油见下方。", locale)}}</text>
   </view>
 
-  <!-- 菜品营养明细：成分 + 烹调油/水 + 菜品合计，折叠下沉到每道菜 -->
+  <!-- 菜品成分明细：成分 + 烹调油/水 + 菜品合计，折叠下沉到每道菜 -->
   <view wx:if="{{phase === 'ready'}}" class="card dish-card">
     <view class="card-head">
-      <text class="section-title">{{i18n.t("菜品营养明细", locale)}}</text>
-      <view class="head-actions">
-        <text class="icon-btn" bindtap="onOpenAddSheet" hover-class="ui-pressed" hover-start-time="0" hover-stay-time="90">+</text>
-        <view class="icon-btn trash-btn {{deleteMode ? 'on danger' : ''}}" bindtap="onToggleDeleteMode" hover-class="ui-pressed" hover-start-time="0" hover-stay-time="90" aria-role="button" aria-label="{{i18n.t('删除', locale)}}">
-          <view class="trash-icon"><view class="trash-lid"></view><view class="trash-body"></view></view>
-        </view>
-        <text wx:if="{{deleteMode}}" class="cancel-link" bindtap="onExitModes" hover-class="ui-pressed" hover-start-time="0" hover-stay-time="90">{{i18n.t("完成", locale)}}</text>
-      </view>
+      <text class="section-title">{{i18n.t("菜品成分明细", locale)}}</text>
     </view>
 
     <view class="meal-total">
@@ -92,13 +94,25 @@
       <text class="meal-total-hint">{{i18n.t("重量为估算值，仅供参考", locale)}}</text>
     </view>
 
-    <text class="recognition-summary">{{i18n.t(("食品库匹配 " + matchedCount + " 项"), locale)}} · {{i18n.t(("模型估算 " + estimatedCount + " 项"), locale)}}</text>
+    <text class="recognition-summary">{{i18n.t(("食品库匹配 " + matchedCount + " 项"), locale)}} · {{i18n.t(("模型估算 " + estimatedCount + " 项"), locale)}}{{i18n.t("（按菜品计）", locale)}}</text>
     <view wx:if="{{confirmableCount > 0}}" class="confirm-summary-row">
       <text wx:if="{{pendingConfirmCount > 0}}" class="confirm-summary">{{pendingConfirmCount}} {{i18n.t("项识别置信度较低，请确认", locale)}}</text>
-      <text wx:else class="confirm-summary">{{i18n.t("已全部确认", locale)}}</text>
+      <text wx:else class="confirm-summary">{{i18n.t(("已确认 " + confirmableCount + " 项模型估算"), locale)}}</text>
       <view class="select-all" bindtap="onToggleAllConfirm" hover-class="ui-pressed" hover-start-time="0" hover-stay-time="90">
         <checkbox checked="{{allConfirmed}}" color="#b26a00" />
         <text class="select-all-label">{{i18n.t("全选", locale)}}</text>
+      </view>
+    </view>
+
+    <!-- 操作与手输指引紧随菜品列表上方，避免和标题抢位置 -->
+    <view class="dish-toolbar">
+      <text class="dish-toolbar-hint">{{i18n.t("轻点份数或克重可直接手输", locale)}}</text>
+      <view class="head-actions">
+        <text class="icon-btn" bindtap="onOpenAddSheet" hover-class="ui-pressed" hover-start-time="0" hover-stay-time="90">+</text>
+        <view class="icon-btn trash-btn {{deleteMode ? 'on danger' : ''}}" bindtap="onToggleDeleteMode" hover-class="ui-pressed" hover-start-time="0" hover-stay-time="90" aria-role="button" aria-label="{{i18n.t('删除', locale)}}">
+          <view class="trash-icon"><view class="trash-lid"></view><view class="trash-body"></view></view>
+        </view>
+        <text wx:if="{{deleteMode}}" class="cancel-link" bindtap="onExitModes" hover-class="ui-pressed" hover-start-time="0" hover-stay-time="90">{{i18n.t("完成", locale)}}</text>
       </view>
     </view>
 
@@ -108,43 +122,35 @@
           <text class="dish-name">{{dish.dishName}}</text>
           <text wx:if="{{dish.cookMethod}}" class="dish-cook">{{dish.cookMethod}}</text>
         </view>
-        <view wx:if="{{dish.foldable}}" class="dish-toggle" data-dish="{{dish.dishName}}" bindtap="onToggleDishFold" hover-class="ui-pressed" hover-start-time="0" hover-stay-time="90" aria-role="button" aria-label="{{i18n.t(dish.collapsed ? '展开成分' : '收起成分', locale)}}">
-          <text class="dish-weight">{{dish.weightText}}</text>
-          <text class="dish-toggle-text">{{i18n.t(dish.collapsed ? '展开' : '收起', locale)}}</text>
-          <text class="dish-chev {{dish.collapsed ? '' : 'is-open'}}">{{dish.collapsed ? '˅' : '˄'}}</text>
-        </view>
-        <text wx:else class="dish-weight">{{dish.weightText}}</text>
+        <text class="dish-weight">{{dish.weightText}}</text>
       </view>
 
       <view class="dish-items">
         <block wx:for="{{dish.ingredients}}" wx:for-item="ing" wx:key="rowKey">
-          <view class="ingredient-row {{ing.extra ? 'is-extra' : ''}} {{ing.oil ? 'is-oil' : ''}} {{ing.water ? 'is-water' : ''}} {{deleteMode ? 'is-delete' : ''}} {{editingItemIndex >= 0 && editingItemIndex === ing.itemIndex ? 'is-editing' : ''}}" data-index="{{ing.itemIndex}}" bindtap="onOpenIngredientEdit" hover-class="ui-pressed" hover-start-time="0" hover-stay-time="90">
-            <view class="ingredient-main">
+          <!-- 成分行常驻编辑：名称/来源、份量、操作分三行；成分营养不重复展示，只看菜品合计 -->
+          <view class="ingredient-row {{ing.oil ? 'is-oil' : ''}} {{ing.water ? 'is-water' : ''}} {{deleteMode ? 'is-delete' : ''}}" data-index="{{ing.itemIndex}}">
+            <view class="ingredient-head">
               <text class="ingredient-name">{{ing.foodName}}</text>
-              <text class="ingredient-weight">{{ing.weightText}}</text>
+              <text class="ingredient-source {{ing.sourceTone ? 'is-' + ing.sourceTone : ''}}">{{i18n.t((ing.sourceText), locale)}}</text>
+              <text wx:if="{{deleteMode && ing.itemIndex >= 0}}" class="del-x ui-interactive" data-index="{{ing.itemIndex}}" catchtap="onRemoveItem" hover-class="ui-pressed" hover-start-time="0" hover-stay-time="90">×</text>
             </view>
-            <view class="ingredient-side">
-              <text class="ingredient-facts">{{i18n.t("碳水", locale)}} {{ing.carbsText}} · {{i18n.t("热量", locale)}} {{ing.caloriesText}}</text>
-              <text class="ingredient-source {{ing.oil ? 'is-estimate' : ''}}">{{i18n.t((ing.sourceText), locale)}}</text>
-            </view>
-            <text wx:if="{{deleteMode && ing.itemIndex >= 0}}" class="del-x ui-interactive" data-index="{{ing.itemIndex}}" catchtap="onRemoveItem" hover-class="ui-pressed" hover-start-time="0" hover-stay-time="90">×</text>
-          </view>
-          <view wx:if="{{editingItemIndex >= 0 && editingItemIndex === ing.itemIndex}}" class="ing-edit">
-            <view class="portion-row">
-              <text class="portion-label">{{i18n.t("份量", locale)}}</text>
-              <text class="step-btn {{ing.portionDisabled ? 'disabled' : ''}}" data-index="{{ing.itemIndex}}" data-delta="-0.5" bindtap="onPortionStep" hover-class="ui-pressed" hover-start-time="0" hover-stay-time="90">−</text>
-              <text wx:if="{{portionEditingIndex !== ing.itemIndex}}" class="portion-num" data-index="{{ing.itemIndex}}" bindtap="onPortionTap">{{ing.portionValue}} {{i18n.t("份", locale)}}</text>
-              <input wx:else class="portion-num-input" type="digit" value="{{portionInput}}" data-index="{{ing.itemIndex}}" bindinput="onPortionInput" bindblur="onPortionBlur" focus="{{true}}" />
-              <text class="step-btn {{ing.portionDisabled ? 'disabled' : ''}}" data-index="{{ing.itemIndex}}" data-delta="0.5" bindtap="onPortionStep" hover-class="ui-pressed" hover-start-time="0" hover-stay-time="90">+</text>
-              <block wx:if="{{gramEditingIndex !== ing.itemIndex}}">
-                <text class="portion-gram" data-index="{{ing.itemIndex}}" bindtap="onOpenWeightEdit" hover-class="ui-pressed" hover-start-time="0" hover-stay-time="90">（{{i18n.t("约", locale)}} {{ing.weightG || '—'}}g）</text>
+            <view class="ingredient-portion">
+              <block wx:if="{{!ing.oil && !ing.water}}">
+                <text class="step-btn {{ing.portionDisabled ? 'disabled' : ''}}" data-index="{{ing.itemIndex}}" data-delta="-0.5" bindtap="onPortionStep" hover-class="ui-pressed" hover-start-time="0" hover-stay-time="90">−</text>
+                <text wx:if="{{portionEditingIndex !== ing.itemIndex}}" class="portion-num" data-index="{{ing.itemIndex}}" bindtap="onPortionTap">{{ing.portionValue}} {{i18n.t("份", locale)}}</text>
+                <input wx:else class="portion-num-input" type="digit" value="{{portionInput}}" data-index="{{ing.itemIndex}}" bindinput="onPortionInput" bindblur="onPortionBlur" focus="{{true}}" />
+                <text class="step-btn {{ing.portionDisabled ? 'disabled' : ''}}" data-index="{{ing.itemIndex}}" data-delta="0.5" bindtap="onPortionStep" hover-class="ui-pressed" hover-start-time="0" hover-stay-time="90">+</text>
+                <block wx:if="{{gramEditingIndex !== ing.itemIndex}}">
+                  <text class="portion-gram" data-index="{{ing.itemIndex}}" bindtap="onOpenWeightEdit" hover-class="ui-pressed" hover-start-time="0" hover-stay-time="90">（{{i18n.t("约", locale)}} {{ing.weightG || '—'}}g）</text>
+                </block>
+                <block wx:else>
+                  <input class="portion-gram-input" type="digit" value="{{ing.weightInput}}" data-index="{{ing.itemIndex}}" bindinput="onWeightInput" bindblur="onWeightBlur" focus="{{true}}" />
+                  <text class="portion-gram">g</text>
+                </block>
               </block>
-              <block wx:else>
-                <input class="portion-gram-input" type="digit" value="{{ing.weightInput}}" data-index="{{ing.itemIndex}}" bindinput="onWeightInput" bindblur="onWeightBlur" focus="{{true}}" />
-                <text class="portion-gram">g</text>
-              </block>
+              <text wx:else class="ingredient-weight">{{ing.weightText}}</text>
             </view>
-            <text wx:if="{{ing.portionDisabled}}" class="portion-hint">{{i18n.t("请先填写克重", locale)}}</text>
+            <text wx:if="{{ing.portionDisabled && !ing.oil && !ing.water}}" class="portion-hint">{{i18n.t("请先填写克重", locale)}}</text>
             <view class="food-links">
               <text class="food-action ui-interactive" data-index="{{ing.itemIndex}}" bindtap="onRenameItem" hover-class="ui-pressed" hover-start-time="0" hover-stay-time="90">{{i18n.t("改名", locale)}}</text>
               <text class="food-action ui-interactive" data-index="{{ing.itemIndex}}" bindtap="onReplaceItem" hover-class="ui-pressed" hover-start-time="0" hover-stay-time="90">{{i18n.t("换食物", locale)}}</text>
@@ -154,9 +160,9 @@
         </block>
       </view>
 
-      <view wx:for="{{dish.confirmItems}}" wx:for-item="pending" wx:key="itemIndex" class="low-confidence-row" data-indexes="{{pending.itemIndexes}}" bindtap="onToggleConfirm">
-        <checkbox checked="{{pending.confirmed}}" color="#b26a00" />
-        <text class="low-confidence-text">{{i18n.t("识别置信度较低，请确认名称与份量", locale)}}</text>
+      <view wx:if="{{dish.foldable}}" class="dish-more" data-dish="{{dish.dishName}}" bindtap="onToggleDishFold" hover-class="ui-pressed" hover-start-time="0" hover-stay-time="90" aria-role="button" aria-label="{{i18n.t(dish.collapsed ? '展开成分' : '收起成分', locale)}}">
+        <text class="dish-more-text">{{dish.collapsed ? i18n.t(("展开 " + dish.hiddenCount + " 项"), locale) : i18n.t("收起", locale)}}</text>
+        <text class="dish-more-chev">{{dish.collapsed ? '˅' : '˄'}}</text>
       </view>
 
       <view class="dish-total-row">
@@ -170,7 +176,7 @@
     <text wx:for="{{warnings}}" wx:key="*this" class="recognition-warning">{{i18n.t((item), locale)}}</text>
   </view>
 
-  <!-- 饮食建议：1 条主结论 + 最多 2 条次要建议（默认折叠），依据可展开 -->
+  <!-- 饮食建议：只展示 1 条主结论，依据可展开（次要建议不再列出，避免信息过多） -->
   <view wx:if="{{phase === 'ready'}}" class="card diet-card">
     <view class="card-head">
       <text class="section-title">{{i18n.t("饮食建议", locale)}}</text>
@@ -181,20 +187,6 @@
       <view wx:if="{{diet.reasonText || dietStructures.length}}" class="diet-link" bindtap="onToggleDietBasis" hover-class="ui-pressed" hover-start-time="0" hover-stay-time="90" aria-role="button" aria-label="{{i18n.t(dietBasisOpen ? '收起依据' : '查看依据', locale)}}">
         <text class="diet-link-text">{{i18n.t(dietBasisOpen ? '收起依据' : '查看依据', locale)}}</text>
         <view class="at-chev {{dietBasisOpen ? 'up' : ''}}"></view>
-      </view>
-    </view>
-
-    <!-- 次要建议：默认折叠，避免三条结论同屏互相稀释 -->
-    <view wx:if="{{dietSecondary.length}}" class="diet-secondary">
-      <view class="diet-secondary-toggle" bindtap="onToggleDietSecondary" hover-class="ui-pressed" hover-start-time="0" hover-stay-time="90" aria-role="button" aria-label="{{i18n.t(dietSecondaryOpen ? '收起其他建议' : '其他建议', locale)}}">
-        <text class="diet-link-text">{{i18n.t(dietSecondaryOpen ? '收起其他建议' : '其他建议', locale)}} · {{dietSecondary.length}}</text>
-        <view class="at-chev {{dietSecondaryOpen ? 'up' : ''}}"></view>
-      </view>
-      <view wx:if="{{dietSecondaryOpen}}" class="basis-body">
-        <view wx:for="{{dietSecondary}}" wx:key="code" class="diet-secondary-item">
-          <text class="diet-secondary-lead diet-{{item.tone}}">{{i18n.t((item.leadText), locale)}}</text>
-          <text wx:if="{{item.actionText}}" class="diet-secondary-action">{{i18n.t((item.actionText), locale)}}</text>
-        </view>
       </view>
     </view>
 
@@ -248,8 +240,7 @@
   <speech-input visible="{{speechVisible}}" draft="{{supplement}}" max-length="200" disabled="{{busy}}" bind:close="onCloseSpeechInput" bind:confirm="onSpeechConfirm"></speech-input>
 
   <view class="save-bar">
-    <button class="btn-primary btn-block ui-interactive" bindtap="onSave" disabled="{{phase !== 'ready' || busy || !analysisReady || pendingConfirmCount > 0}}" hover-class="ui-pressed" hover-start-time="0" hover-stay-time="90" hover-stop-propagation="{{true}}">{{i18n.t("保存饮食记录", locale)}}</button>
-    <text wx:if="{{pendingConfirmCount > 0}}" class="confirm-summary">{{i18n.t("请先勾选确认全部低置信食物", locale)}}</text>
+    <button class="btn-primary btn-block ui-interactive" bindtap="onSave" disabled="{{phase !== 'ready' || busy || !analysisReady}}" hover-class="ui-pressed" hover-start-time="0" hover-stay-time="90" hover-stop-propagation="{{true}}">{{i18n.t("保存饮食记录", locale)}}</button>
     <text wx:if="{{phase === 'ready' && !analysisReady}}" class="recognition-tip">{{i18n.t("请确认重量和营养后再保存。", locale)}}</text>
     <text wx:if="{{saveError}}" class="save-error">{{saveError}}</text>
   </view>

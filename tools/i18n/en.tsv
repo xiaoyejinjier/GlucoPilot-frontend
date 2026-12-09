@@ -188,7 +188,6 @@
 当前血糖	Current glucose
 当前节点：	Current slot:\s
 实测血糖	Measured glucose
-餐后预测 · 按推荐吃法	Post-meal estimate · recommended pattern
 实测均糖	Mean glucose
 mmol/L · 实测血糖	mmol/L · measured
 平均血糖	Average glucose
@@ -598,12 +597,15 @@ OCR 识别结果	OCR results
 点击食物即可填入餐食记录	Tap a food to add it to the meal record
 选择	Select
 项识别置信度较低，请确认	item(s) with low confidence, please confirm
+（按菜品计）	 (per dish)
 模型估算	Estimated
 全选	Select all
-已全部确认	All confirmed
+已确认	Confirmed
+确认保存	Confirm & save
+再看看	Review
+继续保存将视为已确认，保存后仍可在记录中修改。	Saving now treats them as confirmed. You can still edit them in the record.
+轻点份数或克重可直接手输	Tap portion or grams to type directly
 删除这项食物？	Delete this food?
-识别置信度较低，请确认名称与份量	Low confidence: please confirm the name and portion
-请先勾选确认全部低置信食物	Tick all low-confidence foods before saving
 整餐升糖负担	Overall glycaemic load
 暂无法分析	Analysis unavailable
 分析中...	Analysing...
@@ -2425,15 +2427,13 @@ SN：	SN:\s
 结果基于成分属性与常见规律，不构成医疗建议	Based on ingredient properties and common patterns only; not medical advice.
 按成分属性评估	Assess by ingredient attributes
 食材营养表	Ingredient nutrition
-菜品营养明细	Dish nutrition
+菜品成分明细	Dish ingredients
 饮食建议	Dietary advice
 整餐合计	Meal total
 菜品合计	Dish total
 每 100g 食材	Per 100 g
 查看依据	View basis
 收起依据	Hide basis
-其他建议	Other tips
-收起其他建议	Hide other tips
 不计营养	Not counted
 食品库	Food library
 已修正	Edited
@@ -2462,8 +2462,6 @@ SN：	SN:\s
 设备数	Devices
 指标种类	Metric types
 暂无字段	No data fields
-推荐吃法预测日均值	Recommended-pattern daily average
-预测按当天已保存的三餐推荐值取平均；不足三餐按已有值计算，不计入实测统计。	Prediction averages the recommended values of the day's saved meals; with fewer than three meals it uses available values and is not counted as measured data.
 今日血糖折线图	Today's glucose trend
 今日心率折线图	Today's heart rate
 今日睡眠折线图	Today's sleep duration

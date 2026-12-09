@@ -47,9 +47,7 @@ const ADVICE_FALLBACK = {
 function emptyDietState() {
   return {
     dietBasisOpen: false,
-    dietSecondaryOpen: false,
     diet: { leadText: '', actionText: '', reasonText: '', noteText: '', ruleVersion: '', tone: '' },
-    dietSecondary: [],
     dietStructures: []
   }
 }
@@ -82,11 +80,9 @@ Page({
     preview: null,
     previewLoading: false,
     previewError: '',
-    // 饮食建议：1 条主结论 + 最多 2 条次要建议（默认折叠），依据折叠在卡内
+    // 饮食建议：只展示 1 条主结论，依据折叠在卡内（次要建议不再展示，避免结论过多）
     diet: { leadText: '', actionText: '', reasonText: '', noteText: '', ruleVersion: '', tone: '' },
     dietBasisOpen: false,
-    dietSecondaryOpen: false,
-    dietSecondary: [],
     dietStructures: [],
     // 两层展示：食材营养表（去重）+ 菜品营养明细（含烹调油）
     composition: null,
@@ -97,7 +93,6 @@ Page({
     dishCount: 0,
     mealTotal: { valueText: '—', noteText: '' },
     dishNamesText: '',
-    editingItemIndex: -1,
     foodsText: '',
     mealSummaryText: '等待识别',
     carbsG: null,
@@ -279,8 +274,8 @@ Page({
         // 份量快捷以识别克重为基准，后续改重量/换食物不改变基准（换食物时单独重置）
         baseWeight: item.weightG == null ? '' : String(item.weightG),
         userCorrected: false,
-        // 低置信项默认未确认，由用户逐项勾选后放行保存
-        confirmed: !item.needsConfirmation,
+        // 低置信项默认视为已确认，保存不打扰；用户取消勾选后才在保存前弹窗复核
+        confirmed: true,
         dishName: item.dishName || '',
         role: item.role || '',
         cookMethod: item.cookMethod || '',
@@ -432,7 +427,7 @@ Page({
     }
   },
 
-  // 饮食建议：后端已按「1 主 + 2 次」排好序（V130），前端只负责展示与折叠。
+  // 饮食建议：后端已按优先级排好序（V130），前端只取第 1 条作为主结论，依据单独折叠。
   // 拿不到 advices（旧版本/异常响应）时退回「按单项档位推一条」，保证灰度期间不出现空卡。
   buildDietAdvice(preview) {
     const advices = preview && Array.isArray(preview.advices) ? preview.advices : []
@@ -441,17 +436,8 @@ Page({
     const ruleVersion = (preview && preview.ruleVersion) || ''
     if (advices.length) {
       const main = advices[0] || {}
-      const secondary = advices.slice(1)
-        .filter((item) => item && (item.leadText || item.actionText))
-        .map((item) => ({
-          code: item.code || '',
-          tone: String(item.level || 'UNKNOWN').toLowerCase(),
-          leadText: item.leadText || '',
-          actionText: item.actionText || ''
-        }))
       return {
         dietBasisOpen: false,
-        dietSecondaryOpen: false,
         diet: {
           tone: String(main.level || 'UNKNOWN').toLowerCase(),
           leadText: main.leadText || '',
@@ -461,7 +447,6 @@ Page({
           noteText: disclaimer,
           ruleVersion
         },
-        dietSecondary: secondary,
         dietStructures: structures.map((finding) => ({
           code: finding.code || '',
           name: finding.name || '',
@@ -490,7 +475,6 @@ Page({
     const adviceLine = stripTierPrefix(adviceText, tierLabel)
     return {
       dietBasisOpen: false,
-      dietSecondaryOpen: false,
       diet: {
         tone: tier.toLowerCase(),
         leadText: needsAdjust
@@ -501,17 +485,12 @@ Page({
         noteText: disclaimer,
         ruleVersion
       },
-      dietSecondary: [],
       dietStructures: []
     }
   },
 
   onToggleDietBasis() {
     this.setData({ dietBasisOpen: !this.data.dietBasisOpen })
-  },
-
-  onToggleDietSecondary() {
-    this.setData({ dietSecondaryOpen: !this.data.dietSecondaryOpen })
   },
 
   onWeightInput(e) {
@@ -539,23 +518,17 @@ Page({
     const index = Number(e.currentTarget.dataset.index)
     const item = this.data.items[index]
     if (!item) return
-    const now = Date.now()
-    if (this._portionTapIndex === index && now - this._portionTapTime < 300) {
-      this._portionTapIndex = -1
-      const base = numberOrNull(item.baseWeight)
-      if (!(base > 0)) {
-        wx.showToast({ title: '请先填写克重', icon: 'none' })
-        return
-      }
-      this.setData({
-        portionEditingIndex: index,
-        portionInput: item.portionValue === '—' ? '' : String(item.portionValue),
-        gramEditingIndex: -1
-      })
+    const base = numberOrNull(item.baseWeight)
+    if (!(base > 0)) {
+      wx.showToast({ title: '请先填写克重', icon: 'none' })
       return
     }
-    this._portionTapIndex = index
-    this._portionTapTime = now
+    // 单击份量即进入手输，不再需要连点两次
+    this.setData({
+      portionEditingIndex: index,
+      portionInput: item.portionValue === '—' ? '' : String(item.portionValue),
+      gramEditingIndex: -1
+    })
   },
   onPortionInput(e) {
     this.setData({ portionInput: e.detail.value })
@@ -580,25 +553,6 @@ Page({
     const items = this.data.items.map((current, position) => position === index
       ? { ...current, weightInput: String(weight) } : current)
     this.setData({ items, portionEditingIndex: -1, portionInput: '' })
-    this.recalculate()
-  },
-  onToggleConfirm(e) {
-    if (this.data.busy) return
-    // 勾选按菜品聚合成一行：dataset 传整道菜的低置信项序号，一次勾选/取消全部
-    const dataset = e.currentTarget.dataset || {}
-    const raw = dataset.indexes
-    const indexes = Array.isArray(raw)
-      ? raw.map(Number)
-      : (raw !== undefined && raw !== null && String(raw).trim() !== ''
-          ? String(raw).split(',').map(Number)
-          : [Number(dataset.index)])
-    const valid = indexes.filter((index) => this.data.items[index])
-    if (!valid.length) return
-    const next = !valid.every((index) => this.data.items[index].confirmed === true)
-    const target = new Set(valid)
-    const items = this.data.items.map((current, position) => target.has(position)
-      ? { ...current, confirmed: next } : current)
-    this.setData({ items, saveError: '' })
     this.recalculate()
   },
   onToggleAllConfirm() {
@@ -653,7 +607,9 @@ Page({
   },
   onRemoveItem(e) {
     if (this.data.busy) return
-    const index = Number(e.currentTarget.dataset.index)
+    this.confirmRemoveItem(Number(e.currentTarget.dataset.index))
+  },
+  confirmRemoveItem(index) {
     const item = this.data.items[index]
     if (!item) return
     wx.showModal({
@@ -669,12 +625,12 @@ Page({
   removeItemAt(index) {
     const items = this.data.items.filter((_, position) => position !== index)
     if (!items.length) {
-      this.setData({ items: [], phase: 'empty', deleteMode: false, editingItemIndex: -1 })
+      this.setData({ items: [], phase: 'empty', deleteMode: false })
       this.recalculate()
       return
     }
-    // 删除后索引整体前移，原来的编辑器指向已失效
-    this.setData({ items, editingItemIndex: -1, portionEditingIndex: -1, gramEditingIndex: -1 })
+    // 删除后索引整体前移，避免输入态指向已失效的行
+    this.setData({ items, portionEditingIndex: -1, gramEditingIndex: -1 })
     this.recalculate()
   },
   onPortionStep(e) {
@@ -690,6 +646,11 @@ Page({
     }
     const weight = numberOrNull(target.weightInput)
     const current = weight > 0 ? Math.round(weight / base * 10) / 10 : 1
+    // 已是最小份量时再点减号 = 删除该成分，走同一个删除确认弹窗
+    if (delta < 0 && current <= 0.5) {
+      this.confirmRemoveItem(index)
+      return
+    }
     const next = Math.max(0.5, Math.round((current + delta) * 10) / 10)
     let nextWeight = Math.round(base * next)
     if (nextWeight > 5000) nextWeight = 5000
@@ -919,24 +880,7 @@ Page({
     this._dishCollapsed[dishName] = collapsed
     const dishes = this.data.dishes.map((dish) => dish.dishName === dishName
       ? { ...dish, collapsed } : dish)
-    const patch = { dishes }
-    // 收起时顺手关掉该菜内展开的成分编辑器，避免编辑器悬空
-    if (collapsed && this.data.editingItemIndex >= 0) {
-      const target = this.data.items[this.data.editingItemIndex]
-      if (target && (target.dishName || target.foodName) === dishName) patch.editingItemIndex = -1
-    }
-    this.setData(patch)
-  },
-  // 点成分行就地展开编辑（份量/改名/换食物/删除）
-  onOpenIngredientEdit(e) {
-    if (this.data.busy) return
-    const index = Number(e.currentTarget.dataset.index)
-    if (!(index >= 0) || !this.data.items[index]) return
-    this.setData({
-      editingItemIndex: this.data.editingItemIndex === index ? -1 : index,
-      portionEditingIndex: -1,
-      gramEditingIndex: -1
-    })
+    this.setData({ dishes })
   },
   onRetry() { return this.recognize() },
   onRetake() {
@@ -946,9 +890,30 @@ Page({
   },
 
   async onSave() {
-    if (this.data.phase !== 'ready' || this.data.busy || !this.data.analysisReady
-      || this.data.pendingConfirmCount > 0) return
+    if (this.data.phase !== 'ready' || this.data.busy || !this.data.analysisReady) return
     if (!this.ensureLogin() || !this.ensureOpen()) return
+    // 默认已确认；仅当用户主动取消勾选时才在保存前弹一次确认，确认后等价一键勾选
+    if (this.data.pendingConfirmCount > 0) {
+      wx.showModal({
+        title: '有 ' + this.data.pendingConfirmCount + ' 项模型估算未核对',
+        content: '继续保存将视为已确认，保存后仍可在记录中修改。',
+        confirmText: '确认保存',
+        cancelText: '再看看',
+        success: (res) => {
+          if (!res.confirm) return
+          this.setData({
+            items: this.data.items.map((item) => (item.needsConfirmation ? { ...item, confirmed: true } : item))
+          })
+          this.recalculate()
+          this.saveNow()
+        }
+      })
+      return
+    }
+    return this.saveNow()
+  },
+
+  async saveNow() {
     this.setData({ busy: true, saveError: '' })
     wx.showLoading({ title: '保存中...', mask: true })
     try {

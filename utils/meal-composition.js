@@ -122,6 +122,14 @@ function sourceTextOf(item) {
   return '营养未知'
 }
 
+// 来源标签配色：食品库绿、模型估算黄，其余保持中性灰
+function sourceToneOf(item) {
+  if (item.userCorrected) return ''
+  if (item.nutritionSource === 'LIBRARY') return 'library'
+  if (item.nutritionSource === 'AI_ESTIMATE') return 'estimate'
+  return ''
+}
+
 /** 选定菜品做法：取油量最大的做法，避免同一道菜的规则摇摆 */
 function chooseCookMethod(methods, rules) {
   let picked = ''
@@ -148,9 +156,6 @@ function buildDish(name, grouped, rules, collapsedMap) {
   const dishKey = 'dish:' + dishName
 
   const rows = []
-  // 低置信勾选按「菜品」聚合：一道菜无论几个成分置信度低，只保留一个勾选项
-  const pendingIndexes = []
-  let pendingConfirmed = 0
   let weightTotal = null
   let carbsTotal = null
   let caloriesTotal = null
@@ -166,10 +171,6 @@ function buildDish(name, grouped, rules, collapsedMap) {
     if (weight !== null) weightTotal = (weightTotal || 0) + weight
     if (carbs !== null) carbsTotal = (carbsTotal || 0) + carbs
     if (calories !== null) caloriesTotal = (caloriesTotal || 0) + calories
-    if (item.needsConfirmation) {
-      pendingIndexes.push(entry.itemIndex)
-      if (item.confirmed === true) pendingConfirmed += 1
-    }
     rows.push({
       rowKey: dishKey + ':r' + position,
       itemIndex: entry.itemIndex,
@@ -179,25 +180,15 @@ function buildDish(name, grouped, rules, collapsedMap) {
       carbsText: gramsText(carbs),
       caloriesText: kcalText(calories),
       sourceText: sourceTextOf(item),
+      sourceTone: sourceToneOf(item),
       portionValue: item.portionValue,
       portionDisabled: item.portionDisabled === true,
       weightG: weight,
       weightInput: item.weightInput,
-      extra: position >= 2,
       oil: false,
       water: false
     })
   })
-
-  // 勾选粒度 = 菜品：一道菜只出一行「请确认」，勾上即确认该菜全部低置信成分
-  const confirmItems = pendingIndexes.length
-    ? [{
-        itemIndex: pendingIndexes[0],
-        itemIndexes: pendingIndexes,
-        count: pendingIndexes.length,
-        confirmed: pendingConfirmed === pendingIndexes.length
-      }]
-    : []
 
   const oilG = round1(rule.oilG || 0)
   if (oilG > 0) {
@@ -211,11 +202,11 @@ function buildDish(name, grouped, rules, collapsedMap) {
       carbsText: '0g',
       caloriesText: kcalText(oilCalories),
       sourceText: '菜品级估算',
+      sourceTone: 'estimate',
       portionValue: '',
       portionDisabled: true,
       weightG: oilG,
       weightInput: '',
-      extra: rows.length >= 2,
       oil: true,
       water: false
     })
@@ -231,11 +222,11 @@ function buildDish(name, grouped, rules, collapsedMap) {
       carbsText: '0g',
       caloriesText: '0kcal',
       sourceText: '不计营养',
+      sourceTone: '',
       portionValue: '',
       portionDisabled: true,
       weightG: null,
       weightInput: '',
-      extra: rows.length >= 2,
       oil: false,
       water: true
     })
@@ -253,8 +244,8 @@ function buildDish(name, grouped, rules, collapsedMap) {
     note: rule.note || '',
     foldable,
     collapsed,
+    hiddenCount: Math.max(rows.length - 2, 0),
     ingredients: rows,
-    confirmItems,
     totalCarbsG: carbsTotal,
     totalCaloriesKcal: caloriesTotal,
     totalText: gramsText(carbsTotal) + ' 碳水 · ' + kcalText(caloriesTotal),

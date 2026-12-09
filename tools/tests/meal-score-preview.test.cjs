@@ -268,8 +268,8 @@ test('改名清空库引用并标记人工修正', async () => {
   assert.equal(item.sourceText, '已人工修正')
 })
 
-test('份量步进器以识别克重为基准，每次 ±0.5 份', async () => {
-  const { page } = createPage()
+test('份量步进器以识别克重为基准，每次 ±0.5 份，最小份量再减即删除', async () => {
+  const { page, calls } = createPage()
   await page.onLoad({ nodeId: 'breakfast' })
   await flush()
   assert.equal(page.data.items[0].portionValue, '1')
@@ -286,9 +286,14 @@ test('份量步进器以识别克重为基准，每次 ±0.5 份', async () => {
   assert.equal(page.data.items[0].weightInput, '100')
   page.onPortionStep({ currentTarget: { dataset: { index: 0, delta: -0.5 } } })
   assert.equal(page.data.items[0].weightInput, '50')
+  // 已在 0.5 份时再点减号：不改成 0，而是走删除确认
   page.onPortionStep({ currentTarget: { dataset: { index: 0, delta: -0.5 } } })
   assert.equal(page.data.items[0].weightInput, '50')
   assert.equal(page.data.items[0].portionValue, '0.5')
+  const modal = calls.modals.at(-1)[0]
+  assert.match(modal.title, /删除/)
+  modal.success({ confirm: true })
+  assert.equal(page.data.items.some((item) => item.foodName === '米饭'), false)
 })
 
 test('缺少基准克重时步进器置灰并提示先填克重', async () => {
@@ -315,6 +320,15 @@ test('点克数进入手输，份数随克重自动重算', async () => {
   assert.equal(page.data.items[0].portionValue, '2.5')
   page.onWeightBlur({ currentTarget: { dataset: { index: 0 } } })
   assert.equal(page.data.gramEditingIndex, -1)
+})
+
+test('单击份量数值即进入手输，不再需要连点两次', async () => {
+  const { page } = createPage()
+  await page.onLoad({ nodeId: 'breakfast' })
+  await flush()
+  page.onPortionTap({ currentTarget: { dataset: { index: 0 } } })
+  assert.equal(page.data.portionEditingIndex, 0)
+  assert.equal(page.data.portionInput, '1')
 })
 
 test('删除最后一项回到 empty 态', async () => {
@@ -451,20 +465,25 @@ test('保存载荷补齐六字段供低置信对齐使用', async () => {
   assert.equal(item.userCorrected, false)
 })
 
-test('低置信项默认未确认并阻止保存，勾选后放行', async () => {
+test('低置信项默认已确认；取消勾选后保存时弹窗一键确认', async () => {
   const { page, calls } = createPage({ analyze: () => lowConfidenceMeal() })
   await page.onLoad({ nodeId: 'breakfast' })
   await flush()
   assert.equal(page.data.items[0].needsConfirmation, true)
+  assert.equal(page.data.items[0].confirmed, true)
+  assert.equal(page.data.pendingConfirmCount, 0)
+  // 用户主动取消全选后，保存不再静默失败，而是弹窗确认
+  page.onToggleAllConfirm()
   assert.equal(page.data.items[0].confirmed, false)
   assert.equal(page.data.pendingConfirmCount, 1)
   await page.onSave()
   assert.equal(calls.payloads.length, 0)
-  page.onToggleConfirm({ currentTarget: { dataset: { index: 0 } } })
+  const modal = calls.modals.at(-1)[0]
+  assert.match(modal.title, /1 项模型估算/)
+  modal.success({ confirm: true })
+  await flush()
   assert.equal(page.data.items[0].confirmed, true)
   assert.equal(page.data.pendingConfirmCount, 0)
-  await page.onSave()
-  await flush()
   const payload = calls.payloads.at(-1)
   assert.equal(payload.analysisToken, 'tok-low')
   assert.equal(payload.confirmLowConfidence, true)
@@ -530,7 +549,7 @@ test('适食分析请求携带食物字段，响应写入档位/单项/规则版
   assert.equal(page.data.previewError, '')
 })
 
-test('饮食建议收敛为 1 主 + 2 次，依据可展开', async () => {
+test('饮食建议只展示 1 条主结论，依据可展开', async () => {
   const { page } = createPage()
   await page.onLoad({ nodeId: 'breakfast' })
   await flush()
@@ -540,13 +559,12 @@ test('饮食建议收敛为 1 主 + 2 次，依据可展开', async () => {
   assert.equal(page.data.diet.noteText, '结果仅供参考，不构成医疗建议。')
   assert.equal(page.data.diet.ruleVersion, '2026.11.1-placeholder')
   assert.equal(page.data.dietBasisOpen, false)
-  assert.equal(page.data.dietSecondary.length, 0)
   assert.equal(page.data.dietStructures.length, 0)
   page.onToggleDietBasis()
   assert.equal(page.data.dietBasisOpen, true)
 })
 
-test('后端返回 advices 时按 1 主 2 次渲染，次要建议默认折叠', async () => {
+test('后端返回多条 advices 时只取第 1 条主结论，其余不再展示', async () => {
   const { page } = createPage({ previewResult: {
     tier: 'MODERATE', tierLabel: '升糖负担中等', ruleVersion: '2026.12.1',
     items: [{ foodId: 12, foodName: '米饭', tier: 'MODERATE', tierLabel: '升糖负担中等', adviceText: '适量食用' }],
@@ -571,12 +589,9 @@ test('后端返回 advices 时按 1 主 2 次渲染，次要建议默认折叠',
   assert.equal(page.data.diet.leadText, '本餐主食偏多')
   assert.equal(page.data.diet.actionText, '建议主食减量')
   assert.equal(page.data.diet.tone, 'moderate')
-  // 后 2 条进折叠区：默认收起，展开后可见
-  assert.equal(page.data.dietSecondary.length, 2)
-  assert.equal(page.data.dietSecondary[0].code, 'NO_PROTEIN')
-  assert.equal(page.data.dietSecondaryOpen, false)
-  page.onToggleDietSecondary()
-  assert.equal(page.data.dietSecondaryOpen, true)
+  // 次要建议不再进入页面数据，页面上也没有折叠入口
+  assert.equal(page.data.dietSecondary, undefined)
+  assert.equal(page.data.dietSecondaryOpen, undefined)
   // 依据 = 结构明细 + 免责声明
   assert.equal(page.data.dietStructures.length, 2)
   assert.equal(page.data.dietStructures[0].detail, '主食合计 260g（>200g）')
@@ -621,10 +636,14 @@ test('两层展示：食材去重、整餐合计含烹调油、菜品默认收�
   assert.equal(page.data.dishes[0].collapsed, true)
   page.onToggleDishFold({ currentTarget: { dataset: { dish: '蛋炒饭' } } })
   assert.equal(page.data.dishes[0].collapsed, false)
-  page.onOpenIngredientEdit({ currentTarget: { dataset: { index: 2 } } })
-  assert.equal(page.data.editingItemIndex, 2)
-  page.onOpenIngredientEdit({ currentTarget: { dataset: { index: 2 } } })
-  assert.equal(page.data.editingItemIndex, -1)
+  // 成分行改为常驻编辑：不再有「点击展开」状态，页面上也不展示行内营养
+  assert.equal(page.onOpenIngredientEdit, undefined)
+  assert.equal(page.data.editingItemIndex, undefined)
+  const template = fs.readFileSync(path.join(pageDirectory, 'food-analysis.wxml'), 'utf8')
+  assert.doesNotMatch(template, /ingredient-facts/)
+  assert.doesNotMatch(template, /editingItemIndex/)
+  assert.match(template, /class="ingredient-head"/)
+  assert.match(template, /bindtap="onPortionStep"/)
 })
 
 test('食材表默认展开，可收起再展开', async () => {

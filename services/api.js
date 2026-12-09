@@ -455,10 +455,6 @@ function analyzeMealPhoto(payload, idempotencyKey) {
   })
 }
 
-function predictMealGlucose(payload) {
-  return post('/predictions/meal-glucose', payload, { auth: true })
-}
-
 /** 适食分析预览：纯规则、不写库；页面每次改克重后重新调用。 */
 function previewMealSuitability(payload) {
   return post('/meal-suitability/preview', payload, { auth: true })
@@ -904,7 +900,6 @@ module.exports = {
   fetchOcrTask,
   saveMealRecord,
   analyzeMealPhoto,
-  predictMealGlucose,
   previewMealSuitability,
   fetchDayMeals,
   deleteMealRecord,
