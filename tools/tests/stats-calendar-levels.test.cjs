@@ -14,6 +14,13 @@ function createPage(options = {}) {
   const calls = { summaries: [], glucose: [], meals: [], photos: [], updates: 0 }
   const api = {
     fetchMyDevices: async () => [],
+    fetchGlucoseDeviceDay: async (date, deviceId) => {
+      const query = { startDate: date, endDate: date, deviceId }
+      calls.glucose.push(query)
+      const payload = options.glucose ? await options.glucose(query, calls.glucose.length) : { records: [] }
+      return { deviceOptions: [], nodes: (payload.records || []).map(node => ({ ...node, glucoseValue: node.value })) }
+    },
+    fetchVitalsDay: async () => ({ devices: [], deviceOptions: [] }),
     fetchGlucoseSummary: async (query) => {
       calls.summaries.push({ ...query })
       if (options.summary) return options.summary(query)

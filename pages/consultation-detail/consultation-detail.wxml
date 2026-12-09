@@ -12,6 +12,10 @@
       <button class="doctor-write-link" bindtap="onWriteReport" hover-class="ui-pressed">{{i18n.t('开始填写',locale)}} ↓</button>
     </view>
     <view class="consult-card patient-card">
+      <view wx:if="{{!previewMode && item.mine && (item.canEdit || item.canDelete)}}" class="consult-owner-actions">
+        <button wx:if="{{item.canEdit}}" class="consult-owner-action" bindtap="onEdit" disabled="{{saving}}">{{i18n.t('修改求助',locale)}}</button>
+        <button wx:if="{{item.canDelete}}" class="consult-owner-action consult-owner-delete" bindtap="onDelete" disabled="{{saving}}">{{i18n.t('删除求助',locale)}}</button>
+      </view>
       <view class="consult-heading"><text class="consult-pill">{{i18n.t(item.topicLabel,locale)}}</text><text class="consult-muted">{{i18n.t(item.statusLabel,locale)}}</text></view>
       <text class="consult-list-title">{{previewMode && !item.symptoms ? i18n.t('问诊单预览',locale) : i18n.content(contentTranslations, 'CONSULTATION_PREVIEW', item.id, 'title', item.title, locale)}}</text>
       <text wx:if="{{doctorView}}" class="patient-section-label">{{i18n.t('患者描述',locale)}}</text>

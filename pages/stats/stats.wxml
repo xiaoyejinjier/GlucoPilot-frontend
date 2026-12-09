@@ -20,10 +20,11 @@
   <!-- 血糖视图保留所选月份指标；日历视图按“月份 → 日期 → 明细”展示。 -->
   <view wx:if="{{activeView === 'glucose'}}" class="card">
       <view class="section-title">{{i18n.t((year) + "年" + (month) + "月指标", locale)}}</view>
-      <scroll-view wx:if="{{glucoseDeviceOptions.length}}" scroll-x enhanced show-scrollbar="{{false}}" class="vital-device-tabs">
+      <scroll-view scroll-x enhanced show-scrollbar="{{false}}" class="vital-device-tabs">
         <view class="vital-device-tabs-inner">
+          <view class="vital-device-tab {{!glucoseSelectedDeviceId ? 'on' : ''}} ui-interactive" data-id="" bindtap="onGlucoseDeviceTap" hover-class="ui-pressed">{{i18n.t('全部设备', locale)}}</view>
           <view
-            wx:for="{{glucoseDeviceOptions}}"
+            wx:for="{{glucoseViewDeviceOptions}}"
             wx:key="deviceId"
             class="vital-device-tab {{glucoseSelectedDeviceId === item.deviceId ? 'on' : ''}} ui-interactive"
             data-id="{{item.deviceId}}"

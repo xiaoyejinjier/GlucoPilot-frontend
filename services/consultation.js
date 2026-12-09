@@ -1,4 +1,4 @@
-const { get, post, put } = require('../utils/request')
+const { get, post, put, del } = require('../utils/request')
 
 // 兼容尚未部署新接口的后端，不填充模拟病例或模拟支付结果。
 const PREVIEW_CAPABILITIES = Object.freeze({
@@ -40,6 +40,8 @@ module.exports = {
   detail: id => get(`/consultations/${encodeURIComponent(id)}`, null, { auth: true }),
   report: id => get(`/consultation-reports/${encodeURIComponent(id)}`, null, { auth: true }),
   publish: payload => post('/consultations', payload, { auth: true }),
+  update: (id, payload) => put(`/consultations/${encodeURIComponent(id)}`, payload, { auth: true }),
+  remove: (id, version) => del(`/consultations/${encodeURIComponent(id)}`, { version }, { auth: true }),
   createOrder: payload => post('/consultation-orders', payload, { auth: true }),
   order: orderNo => get(`/consultation-orders/${encodeURIComponent(orderNo)}`, null, { auth: true }),
   startPayment: (orderNo, payload) => post(`/consultation-orders/${encodeURIComponent(orderNo)}/payments`, payload, { auth: true })

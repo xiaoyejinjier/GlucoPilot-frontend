@@ -1,6 +1,6 @@
 const api = require('../../services/consultation')
 const social = require('../../utils/community')
-const { attemptId, preview } = require('../../utils/consultation')
+const { attemptId, preview, identifier } = require('../../utils/consultation')
 const topicSettings = require('../../utils/consultation-topics')
 const { getToken } = require('../../utils/request')
 const { applyDisplayToCurrentPage } = require('../../utils/display')
@@ -9,17 +9,50 @@ const { uploadMediaFile, BIZ_TYPE, MAX_IMAGE_BYTES } = require('../../utils/medi
 function emptyForm() { return { title: '', topic: 'GLUCOSE', symptoms: '', glucoseNote: '', medicationNote: '', anonymous: true } }
 Page({
   data: { displayStyle: '', topics: [], topicLabel: '血糖波动', topicLoading: true, topicError: '', form: emptyForm(),
-    capabilities: api.PREVIEW_CAPABILITIES, saving: false, error: '', images: [], uploading: false },
+    capabilities: api.PREVIEW_CAPABILITIES, saving: false, error: '', images: [], uploading: false,
+    editing: false, editReady: false, loadingEdit: false, editVersion: '0' },
+  /** 编辑复用发布表单，但始终使用更新接口，不把编辑误当作新发布。 */
+  onLoad(options = {}) {
+    this._editId = identifier(options.id)
+    this.setData({ editing: options.id != null })
+  },
   onShow() {
     if (!getApp().checkLogin()) return
-    if (this._token && this._token !== getToken()) { this._requestId = ''; this._uploadRun=(this._uploadRun||0)+1; this.setData({ form: emptyForm(), error: '', images:[], uploading:false }) }
+    if (this._token && this._token !== getToken()) { this._requestId = ''; this._editLoadedToken = ''; this._uploadRun=(this._uploadRun||0)+1; this.setData({ form: emptyForm(), error: '', images:[], uploading:false, editReady:false }) }
     this.setData({ saving: false })
     this._token = getToken(); social.begin(this); applyDisplayToCurrentPage()
+    if (this.data.editing) {
+      wx.setNavigationBarTitle({ title: '修改求助' })
+      if (this._editLoadedToken !== this._token) this.loadEdit()
+    }
     this.loadTopics()
     const version = this._communityVersion
     api.capabilities().then(capabilities => {
       if (social.active(this, version)) this.setData({ capabilities })
     }).catch(() => {})
+  },
+  /** 回填本人原文和私有图片，只有完整加载后才允许保存，避免误删未加载图片。 */
+  async loadEdit() {
+    if (!social.active(this)) return
+    const version = this._communityVersion, run = this._editRun = (this._editRun || 0) + 1
+    this.setData({ loadingEdit:true, editReady:false, error:'' })
+    try {
+      if (!this._editId) throw new Error('问诊记录不存在或尚未发布')
+      const item = await api.detail(this._editId)
+      if (!social.active(this,version) || run !== this._editRun) return
+      if (!item.mine || !item.canEdit) throw new Error('问诊已被接诊，不能修改或删除，请刷新查看')
+      const rows = await api.images(this._editId)
+      if (!social.active(this,version) || run !== this._editRun) return
+      const { loadPhoto } = require('../../utils/consultation-media')
+      const images = await Promise.all(rows.map(async row => ({mediaId:String(row.mediaId),url:await loadPhoto(row.url)})))
+      if (!social.active(this,version) || run !== this._editRun) return
+      this._editLoadedToken = getToken()
+      this.setData({ form:{title:item.title,topic:item.topic,symptoms:item.symptoms || '',glucoseNote:item.glucoseNote || '',
+        medicationNote:item.medicationNote || '',anonymous:item.anonymous},images,editVersion:String(item.version),editReady:true,
+        topicLabel:item.topicName || (this.data.topics.find(topic=>topic.code===item.topic)||{}).name || '' })
+    } catch(error) {
+      if (social.active(this,version) && run === this._editRun) this.setData({error:error.message || '求助加载失败，请重试'})
+    } finally { if (social.active(this,version) && run === this._editRun) this.setData({loadingEdit:false}) }
   },
   async loadTopics() {
     const version = this._communityVersion, run = this._topicRun = (this._topicRun || 0) + 1
@@ -109,8 +142,9 @@ Page({
     } })
   },
   async onSubmit() {
+    if (this.data.editing && !this.data.editReady) return
     if (!social.active(this) || this.data.saving || this.data.uploading || !this.validate()) return
-    if (!this.data.capabilities.submissionEnabled) {
+    if (!this.data.editing && !this.data.capabilities.submissionEnabled) {
       const token = getToken()
       wx.showModal({ title: '问诊服务筹备中', content: '发布功能开放后即可提交求助。当前内容尚未发布，你可以先查看预览。',
         confirmText: '查看预览', success: result => {
@@ -122,12 +156,19 @@ Page({
     this._requestId = this._requestId || attemptId()
     this.setData({ saving: true, error: '' })
     try {
-      await api.publish({ ...this.data.form, imageMediaIds:this.data.images.map(row=>row.mediaId), clientRequestId: this._requestId })
+      const payload = { ...this.data.form, imageMediaIds:this.data.images.map(row=>row.mediaId) }
+      if (this.data.editing) await api.update(this._editId, { ...payload, version:this.data.editVersion })
+      else await api.publish({ ...payload, clientRequestId: this._requestId })
       if (social.active(this, version)) {
+        if (this.data.editing) {
+          wx.showToast({title:'修改已保存',icon:'none'})
+          wx.navigateBack({fail:()=>wx.redirectTo({url:`/pages/consultation-detail/consultation-detail?id=${this._editId}`})})
+          return
+        }
         this.setData({ form: emptyForm(), images:[] }); wx.redirectTo({ url: '/pages/consultation-records/consultation-records' })
       }
     } catch (error) {
-      if (social.active(this, version)) { this.showSubmissionError(error.message || '发布暂不可用，填写内容已保留'); social.failure(this, error, version) }
+      if (social.active(this, version)) { this.showSubmissionError(error.message || (this.data.editing?'保存失败，填写内容已保留':'发布暂不可用，填写内容已保留')); social.failure(this, error, version) }
     } finally { if (social.active(this, version)) this.setData({ saving: false }) }
   }
 })

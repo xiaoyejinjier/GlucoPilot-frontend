@@ -8,6 +8,55 @@ const helpers = require('../../utils/consultation')
 const previewCaps = { mode:'PREVIEW', submissionEnabled:false, paymentEnabled:false, feeCents:100 }
 const flush = async () => { for (let i=0;i<20;i++) await Promise.resolve() }
 
+test('编辑本人待接诊求助回填原文与图片，保存走PUT并携带读取版本',async()=>{
+ const updates=[]
+ const h=harness('consultation-compose',{detail:async()=>({id:'8',mine:true,canEdit:true,version:'4',title:'最近血糖情况',topic:'GLUCOSE',symptoms:'这是最近血糖变化的完整描述。',anonymous:true}),
+  images:async()=>[{mediaId:'20',url:'/api/v1/consultations/8/images/20'}],update:async(id,form)=>updates.push({id,form})})
+ h.page.onLoad({id:'8'});h.page.onShow();await flush()
+ assert.equal(h.page.data.editReady,true);assert.equal(h.page.data.images[0].mediaId,'20')
+ h.page.onInput({currentTarget:{dataset:{field:'title'}},detail:{value:'修改后的血糖求助'}})
+ h.page.onHide();h.page.onShow();await flush()
+ assert.equal(h.page.data.form.title,'修改后的血糖求助')
+ await h.page.onSubmit();assert.equal(updates.length,1);assert.equal(updates[0].id,'8')
+ assert.equal(updates[0].form.version,'4');assert.equal(updates[0].form.imageMediaIds[0],'20')
+ assert.equal(h.state.publishes.length,0);assert.equal(h.state.backs.length,1)
+})
+
+test('编辑保存遇到接诊或版本冲突，保留草稿和图片，不误发布新求助',async()=>{
+ const h=harness('consultation-compose',{detail:async()=>({mine:true,canEdit:true,version:'2',title:'最近血糖情况',topic:'GLUCOSE',symptoms:'这是最近血糖变化的完整描述。',anonymous:true}),images:async()=>[],
+  update:async()=>{throw Object.assign(new Error('问诊已被接诊，不能修改或删除，请刷新查看'),{code:40900})}})
+ h.page.onLoad({id:'8'});h.page.onShow();await flush()
+ h.page.onInput({currentTarget:{dataset:{field:'symptoms'}},detail:{value:'这是修改后还没有保存的情况描述。'}})
+ await h.page.onSubmit()
+ assert.equal(h.page.data.form.symptoms,'这是修改后还没有保存的情况描述。')
+ assert.equal(h.page.data.saving,false);assert.match(h.page.data.error,/接诊/)
+ assert.equal(h.state.backs.length,0);assert.equal(h.state.publishes.length,0)
+})
+
+test('编辑页拒绝他人或已接诊求助，切换账号后旧原文不再继续加载图片',async()=>{
+ const denied=harness('consultation-compose',{detail:async()=>({mine:false,canEdit:false})})
+ denied.page.onLoad({id:'8'});denied.page.onShow();await flush();assert.equal(denied.page.data.editReady,false)
+ await denied.page.onSubmit();assert.equal(denied.state.publishes.length,0)
+ let resolve,images=0
+ const h=harness('consultation-compose',{detail:()=>new Promise(done=>{resolve=done}),images:async()=>{images++;return[]}})
+ h.page.onLoad({id:'8'});h.page.onShow();h.state.token='other-account'
+ resolve({mine:true,canEdit:true,title:'旧账号内容'});await flush()
+ assert.equal(images,0);assert.equal(h.page.data.editReady,false);assert.equal(h.page.data.form.title,'')
+})
+
+test('删除本人求助需要确认并携带版本，取消或换账号不发删除请求',async()=>{
+ const calls=[],item={id:'8',mine:true,canDelete:true,canEdit:true,status:'WAITING',title:'最近血糖情况',version:'5'}
+ const h=harness('consultation-detail',{detail:async()=>item,remove:async(...args)=>calls.push(args)})
+ h.page.onLoad({id:'8'});h.page.onShow();await flush()
+ h.page.onDelete();h.state.modals.at(-1).success({confirm:false});assert.equal(calls.length,0)
+ h.page.onDelete();h.state.modals.at(-1).success({confirm:true});await flush()
+ assert.equal(calls.length,1);assert.equal(calls[0][0],'8');assert.equal(calls[0][1],'5')
+ assert.match(h.state.navs.at(-1).url,/consultation-records/)
+ const stale=harness('consultation-detail',{detail:async()=>item,remove:async()=>calls.push('bad')})
+ stale.page.onLoad({id:'8'});stale.page.onShow();await flush();stale.page.onDelete();stale.state.token='other-account'
+ stale.state.modals.at(-1).success({confirm:true});await flush();assert.equal(calls.length,1)
+})
+
 test('我的问诊区分待接诊、已接诊和已有问诊单，交流直达对应会话',async()=>{
  const h=harness('consultation-records',{list:async()=>({records:[{id:'1',status:'WAITING',title:'问题一'},{id:'2',status:'IN_PROGRESS',title:'问题二'},{id:'3',status:'REPORT_READY',title:'问题三'}],pages:1})})
  h.page.onLoad({});h.page.onShow();await flush()
@@ -25,6 +74,7 @@ function harness(name, overrides = {}) {
   const request = { getToken:()=>state.token }
   const social = { exports:{} }
   const wx = { getStorageSync:key=>state.storage.get(key), setStorageSync:(key,value)=>state.storage.set(key,value), showToast(){}, showModal:value=>state.modals.push(value),
+    setNavigationBarTitle(){},
     getWindowInfo:()=>({windowHeight:700}), onKeyboardHeightChange:fn=>state.keyboardHandlers.add(fn),offKeyboardHeightChange:fn=>state.keyboardHandlers.delete(fn),
     navigateTo:value=>state.navs.push(value), navigateBack:value=>state.backs.push(value), redirectTo:value=>state.navs.push(value), stopPullDownRefresh(){}, hideKeyboard(){state.keyboardHides++}, nextTick:callback=>Promise.resolve().then(callback), pageScrollTo:value=>state.scrolls.push(value),chooseMedia:args=>args.success({tempFiles:[{tempFilePath:'private-photo.jpg'}]}) }
   vm.runInNewContext(fs.readFileSync(path.join(root,'utils/community.js'),'utf8'), {

@@ -167,3 +167,41 @@ test('离开页面后旧设备目录不回填，新日期也不混入上一天�
  await page.loadSummary();await flush();assert.equal(page.data.dayDeviceOptions[0].deviceId,first)
  page.data.selectedDay=2;page.refreshDayDeviceOptions();assert.equal(page.data.dayDeviceOptions.length,0)
 })
+
+test('血糖视图展示完整绑定设备和全部设备，不因所选日无记录而缩短',async()=>{
+ const {page,queries}=mount({devices:[{id:first,deviceName:'设备一'},{id:second,deviceName:'其它日期有数据的设备'}]})
+ await page.loadBoundDeviceOptions();await page.onSwitchToGlucose();await flush()
+ assert.equal(page.data.glucoseViewDeviceOptions.length,2)
+ assert.equal(page.data.glucoseSelectedDeviceId,'');assert.equal(queries.at(-1).deviceId,undefined)
+ page.onGlucoseDeviceTap({currentTarget:{dataset:{id:second}}});await flush()
+ assert.equal(queries.at(-1).deviceId,second);assert.equal(page.data.glucoseSelectedDeviceId,second)
+ assert.equal(page.data.glucoseViewDeviceOptions.length,2)
+ page.onGlucoseDeviceTap({currentTarget:{dataset:{id:''}}});await flush()
+ assert.equal(queries.at(-1).deviceId,undefined);assert.equal(page.data.glucoseSelectedDeviceId,'')
+})
+
+test('日历当天设备和血糖统计设备互不覆盖，返回日历恢复整月口径',async()=>{
+ const {page,queries}=mount({devices:[{id:first},{id:second}]})
+ await page.loadBoundDeviceOptions();await page.loadSummary();await flush()
+ await page.onDayDeviceTap({currentTarget:{dataset:{id:first}}})
+ await page.onSwitchToGlucose();await flush()
+ page.onGlucoseDeviceTap({currentTarget:{dataset:{id:second}}});await flush()
+ await page.onSwitchToCalendar();await flush()
+ assert.equal(page.data.daySelectedDeviceId,first);assert.equal(page.data.glucoseSelectedDeviceId,second)
+ assert.equal(queries.at(-1).deviceId,undefined)
+ assert.equal(page.data.calendarDays.find(day=>day.day===2).count,4)
+})
+
+test('血糖视图过期设备选项不能覆盖新日期，隐藏后也不回填',async()=>{
+ const pending=[],{page}=mount({day:date=>new Promise(resolve=>pending.push({date,resolve}))})
+ page.data.activeView='glucose'
+ const old=page.refreshGlucoseDeviceOptions();page.data.selectedDay=2
+ const current=page.refreshGlucoseDeviceOptions()
+ pending[1].resolve({deviceOptions:[{deviceId:second}]});await current
+ pending[0].resolve({deviceOptions:[{deviceId:first}]});await old
+ assert.equal(page.data.glucoseViewDeviceOptions.length,1)
+ assert.equal(page.data.glucoseViewDeviceOptions[0].deviceId,second)
+ const hidden=page.refreshGlucoseDeviceOptions();page.onHide()
+ pending[2].resolve({deviceOptions:[{deviceId:'late'}]});await hidden
+ assert.equal(page.data.glucoseViewDeviceOptions.length,1)
+})

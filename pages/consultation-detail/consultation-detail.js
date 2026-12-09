@@ -78,6 +78,28 @@ Page({
     } catch(error){if(social.active(this,version)&&run===this._run)this.setData({photosError:error.message||'问诊图片加载失败'})}
   },
   onPreviewPhoto(event){const urls=this.data.photos.map(row=>row.url);if(urls.length)wx.previewImage({urls,current:event.currentTarget.dataset.url})},
+  /** 只展示服务端授权的本人待接诊编辑入口。 */
+  onEdit() {
+    if (!social.active(this) || this._preview || this.data.saving || !this.data.item || !this.data.item.canEdit) return
+    wx.navigateTo({url:`/pages/consultation-compose/consultation-compose?id=${this._id}`})
+  },
+  /** 删除前二次确认，服务端再核对版本及接诊状态。 */
+  onDelete() {
+    if (!social.active(this) || this._preview || this.data.saving || !this.data.item || !this.data.item.canDelete) return
+    const version=this._communityVersion,item=this.data.item
+    wx.showModal({title:'删除求助',content:'确认删除这条求助？删除后将不再展示。',confirmText:'删除',cancelText:'取消',
+      success:result=>{if(result.confirm&&social.active(this,version))this.deleteRequest(item)}})
+  },
+  async deleteRequest(item) {
+    if (!social.active(this) || this.data.saving || !item.canDelete) return
+    const version=this._communityVersion
+    this.setData({saving:true})
+    try {
+      await api.remove(this._id,String(item.version))
+      if(social.active(this,version)){wx.showToast({title:'已删除',icon:'none'});wx.redirectTo({url:'/pages/consultation-records/consultation-records'})}
+    } catch(error) {if(social.active(this,version)){social.failure(this,error,version);if(error.code===40900)this.load()}}
+    finally {if(social.active(this,version))this.setData({saving:false})}
+  },
   onChat() {
     if (social.active(this) && this.data.chatEnabled)
       wx.navigateTo({ url: `/pages/consultation-chat/consultation-chat?id=${this._id}` })

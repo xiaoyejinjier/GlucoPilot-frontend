@@ -1,4 +1,11 @@
 # Chinese UI text<TAB>English. User-authored content is deliberately excluded.
+修改求助	Edit request
+删除求助	Delete request
+修改已保存	Changes saved
+保存失败，填写内容已保留	Unable to save. Your draft has been kept.
+确认删除这条求助？删除后将不再展示。	Delete this request? It will no longer be displayed.
+问诊已被接诊，不能修改或删除，请刷新查看	This request has been accepted. Refresh to view it; editing and deletion are no longer available.
+求助加载失败，请重试	Unable to load this request. Please try again.
 完成编辑后，返回资料页保存即可生效	Finish editing, then save your changes on the profile page.
 页面打开失败，请重试	Unable to open this page. Please try again.
 部分订单支付状态待核实，请稍后刷新	Some payment results are unconfirmed. Please refresh again later.

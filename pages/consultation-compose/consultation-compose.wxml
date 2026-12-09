@@ -1,8 +1,9 @@
 <wxs module="i18n" src="/utils/i18n.wxs" />
 <view class="consult-page consult-with-footer" style="{{displayStyle}}">
-  <view class="consult-heading"><text class="consult-title">{{i18n.t('把你的问题告诉医生',locale)}}</text></view>
+  <view class="consult-heading"><text class="consult-title">{{i18n.t(editing ? '修改求助' : '把你的问题告诉医生',locale)}}</text></view>
   <view class="consult-notice">{{i18n.t('建议描述持续时间、最近变化及希望了解的问题，请勿填写身份证号或联系方式。',locale)}}</view>
-  <view class="consult-card">
+  <view wx:if="{{loadingEdit}}" class="consult-state">{{i18n.t('正在加载…',locale)}}</view>
+  <view wx:if="{{!editing || editReady}}" class="consult-card">
     <view class="consult-field">
       <text class="consult-field-title"><text class="consult-required">*</text>{{i18n.t('问题标题',locale)}}</text>
       <view class="consult-title-input-shell">
@@ -40,6 +41,7 @@
     <view class="consult-anonymous"><view><text class="consult-field-title">{{i18n.t('匿名展示求助',locale)}}</text><text class="consult-muted">{{i18n.t('广场不展示你的昵称和联系方式',locale)}}</text></view><switch checked="{{form.anonymous}}" color="#2a61ba" bindchange="onAnonymous" /></view>
   </view>
   <view wx:if="{{error}}" id="consultation-submit-error" class="consult-error">{{i18n.t(error,locale)}}</view>
+  <button wx:if="{{editing && !editReady && !loadingEdit}}" class="consult-button" bindtap="loadEdit">{{i18n.t('重试',locale)}}</button>
   <text class="consult-fine-print">{{i18n.t('完整健康资料仅用于本人及获准接诊医生查看。',locale)}}</text>
-  <view class="consult-footer"><view class="consult-footer-actions"><button class="consult-button" bindtap="onPreview" disabled="{{saving}}" hover-class="ui-pressed">{{i18n.t('预览求助',locale)}}</button><button class="consult-button primary" bindtap="onSubmit" loading="{{saving}}" disabled="{{saving}}" hover-class="ui-pressed">{{i18n.t('发布求助',locale)}}</button></view><text class="consult-footer-note">{{i18n.t('医生出具问诊单后，再按需支付查看',locale)}}</text></view>
+  <view wx:if="{{!editing || editReady}}" class="consult-footer"><view class="consult-footer-actions"><button class="consult-button" bindtap="onPreview" disabled="{{saving}}" hover-class="ui-pressed">{{i18n.t('预览求助',locale)}}</button><button class="consult-button primary" bindtap="onSubmit" loading="{{saving}}" disabled="{{saving}}" hover-class="ui-pressed">{{i18n.t(editing ? '保存修改' : '发布求助',locale)}}</button></view><text class="consult-footer-note">{{i18n.t('医生出具问诊单后，再按需支付查看',locale)}}</text></view>
 </view>

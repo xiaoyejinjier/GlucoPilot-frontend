@@ -23,6 +23,8 @@ function createPage(fetch, wxOverrides = {}) {
     '../../utils/locales/en': require('../../utils/locales/en'),
     '../../services/api': {
       fetchMyDevices: async () => [],
+      fetchGlucoseDeviceDay: async () => ({ nodes: [], deviceOptions: [] }),
+      fetchVitalsDay: async () => ({ devices: [], deviceOptions: [] }),
       fetchGlucoseSummary: async (query) => {
         calls.queries.push({ ...query })
         return fetch ? fetch(query, calls.queries.length) : summaryFor(query)
