@@ -13,6 +13,7 @@ function createPage(options = {}) {
   let definition
   const calls = { summaries: [], glucose: [], meals: [], photos: [], updates: 0 }
   const api = {
+    fetchMyDevices: async () => [],
     fetchGlucoseSummary: async (query) => {
       calls.summaries.push({ ...query })
       if (options.summary) return options.summary(query)

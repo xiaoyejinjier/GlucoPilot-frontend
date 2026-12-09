@@ -813,7 +813,8 @@ function fetchGlucoseSummary(params) {
   if (params && params.startDate) data.startDate = params.startDate
   if (params && params.endDate) data.endDate = params.endDate
   if (params && params.trendDays) data.trendDays = params.trendDays
-  if (params && params.deviceId != null && params.deviceId !== '') data.deviceId = Number(params.deviceId)
+  // 设备ID可能超过JS安全整数范围，统计查询同样保留原字符串。
+  if (params && params.deviceId != null && params.deviceId !== '') data.deviceId = String(params.deviceId)
   return get('/glucose-records/summary', data, { auth: true }).then(mappers.mapSummary)
 }
 

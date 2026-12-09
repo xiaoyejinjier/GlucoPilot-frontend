@@ -1,5 +1,18 @@
 @import "../../styles/consultation.wxss";
+/* 边框和留白由外层承载，原生输入及占位文字始终在同一行垂直居中。 */
+.consult-title-input-shell { display:flex; align-items:center; width:100%; height:90rpx; padding:0 22rpx; box-sizing:border-box; border:1rpx solid #dce5f0; border-radius:16rpx; background:#f8fafd; }
+.consult-title-input { flex:1; min-width:0; width:100%; height:44rpx; margin:0; padding:0; border:0; background:transparent; color:#304b70; font-size:28rpx; line-height:44rpx; }
+.consult-title-placeholder { color:#999; font-size:28rpx; line-height:44rpx; white-space:nowrap; }
 .short-input{height:160rpx}
+
+/* 有图片时将继续添加入口收进标题行，删除全部图片后恢复网格上传框。 */
+.consult-photo-heading { display:flex; align-items:center; justify-content:space-between; gap:16rpx; margin-bottom:14rpx; }
+.consult-photo-heading .consult-field-title { flex:1; min-width:0; margin-bottom:0; }
+.consult-photo-add-link { flex:none; width:208rpx; height:56rpx; min-height:56rpx; margin:-7rpx 0 -7rpx auto; padding:0 16rpx; border:1rpx solid #dce7f8; border-radius:12rpx; background:#edf4ff; color:#2a61ba; font-size:26rpx; line-height:54rpx; white-space:nowrap; text-align:center; }
+.consult-photo-add-link::after { border:0; }
+.consult-photo-add-link[disabled] { background:#edf4ff; color:#91a5c0; }
+/* 三张缩略图加两处间距限定每行宽度，不满一行也保持居中。 */
+.consult-photo-grid-filled { justify-content:center; width:100%; max-width:572rpx; margin-left:auto; margin-right:auto; }
 
 .topic-choice { display:flex; align-items:center; justify-content:space-between; gap:20rpx; padding:24rpx; border:1rpx solid #d9e5f5; border-radius:18rpx; background:#f6f9ff; }
 .topic-choice-name { color:#315d9d; font-size:28rpx; font-weight:600; }

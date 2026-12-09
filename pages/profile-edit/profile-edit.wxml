@@ -40,13 +40,15 @@
       <text class="label">{{i18n.t("电话号码", locale)}}</text>
       <view class="input">{{form.phone || i18n.t('未绑定，点击绑定', locale)}}<text class="field-arrow">›</text></view>
     </view>
-    <view class="bio-field">
+    <view class="form-item last bio-field ui-interactive" bindtap="onEditBio" aria-role="button" hover-class="ui-pressed">
       <text class="label">{{i18n.t("个性签名", locale)}}</text>
-      <textarea class="bio-input" value="{{form.bio}}" bindinput="onField" data-key="bio" maxlength="160" placeholder="{{i18n.t('写一句话介绍自己', locale)}}" placeholder-class="bio-placeholder" auto-height disabled="{{saving}}" />
+      <view class="bio-summary">
+        <text class="bio-preview {{form.bio ? '' : 'bio-placeholder'}}">{{form.bio || i18n.t('写一句话介绍自己', locale)}}</text>
+        <text class="field-arrow">›</text>
+      </view>
     </view>
-  </view>
-
-  <view class="card save-card">
-    <button class="btn-primary btn-block btn-sm ui-interactive" bindtap="onSave" disabled="{{saving || uploadingAvatar || loading}}" loading="{{saving}}" hover-class="ui-pressed" hover-start-time="0" hover-stay-time="90" hover-stop-propagation="{{true}}">{{i18n.t("保存资料", locale)}}</button>
+    <view class="profile-save-actions">
+      <button class="btn-primary btn-block btn-sm ui-interactive" bindtap="onSave" disabled="{{saving || uploadingAvatar || loading}}" loading="{{saving}}" hover-class="ui-pressed" hover-start-time="0" hover-stay-time="90" hover-stop-propagation="{{true}}">{{i18n.t("保存资料", locale)}}</button>
+    </view>
   </view>
 </view>

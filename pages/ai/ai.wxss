@@ -18,24 +18,6 @@
 
 .glucose-chart-card, .daily-record-card { margin:12rpx 20rpx; padding:20rpx; }
 .glucose-chart-card { position: relative; }
-.metric-chart-swiper { width: 100%; height: 220rpx; }
-.metric-unit { color: var(--muted); font-size: var(--fs-small); }
-.metric-trend-caption { display: flex; align-items: center; justify-content: space-between; gap: 12rpx; min-height: 32rpx; color: var(--muted); font-size: var(--fs-tiny); }
-.metric-source { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; }
-.metric-bp-legend { display: flex; flex-shrink: 0; gap: 16rpx; }
-.metric-bp-legend text:first-child { color: #b8783d; }
-.metric-bp-legend text:last-child { color: #7973bd; }
-.metric-chart-footer { display: flex; align-items: center; justify-content: space-between; gap: 12rpx; min-height: 44rpx; }
-.metric-slide-dots { display: flex; align-items: center; flex-shrink: 0; }
-.metric-dot-hit { display: flex; justify-content: center; align-items: center; width: 28rpx; height: 40rpx; }
-.metric-slide-dot { width: 8rpx; height: 8rpx; border-radius: 50%; background: var(--line); }
-.metric-slide-dot.on { width: 18rpx; border-radius: 8rpx; background: var(--brand); }
-.metric-all-link, .metric-retry, .metric-back-link { margin: 0; padding: 8rpx 0 8rpx 12rpx; color: var(--brand); background: transparent; font-size: var(--fs-small); line-height: 1.5; }
-.metric-all-link { display: flex; align-items: center; gap: 10rpx; min-width: 0; }
-.metric-all-link::after, .metric-retry::after, .metric-back-link::after { border: 0; }
-.metric-back-link { width: fit-content; padding-left: 0; margin-bottom: 12rpx; }
-.metric-retry { width: fit-content; margin-left: auto; }
-.record-pane-hidden { display: none; }
 .glucose-chart-card .section-title { margin-bottom:4rpx; }
 .daily-record-card .section-title { margin-bottom:10rpx; }
 .record-section-heading { flex-wrap:nowrap; }
@@ -290,25 +272,25 @@
   line-height: 1;
 }
 .record-page {
-  height: 100vh;
-  overflow: hidden;
+  min-height: 100vh;
   box-sizing: border-box;
-  padding-bottom: calc(var(--tab-bar-h) + env(safe-area-inset-bottom) + 172rpx);
+  /* 为固定统计入口及大字号/英文换行预留空间，图例和圆点仍可完整滚出。 */
+  padding-bottom: calc(var(--tab-bar-h) + env(safe-area-inset-bottom) + 192rpx);
 }
 .record-swiper {
-  height: calc(100vh - var(--tab-bar-h) - env(safe-area-inset-bottom) - 204rpx);
+  height: auto;
   width: 100%;
 }
 .record-pane {
-  height: 100%;
-  overflow: hidden;
+  height: auto;
   box-sizing: border-box;
 }
+.record-pane-hidden { display: none; }
 .record-page-dots {
   display: flex;
   justify-content: center;
   gap: 12rpx;
-  margin: 8rpx 0 0;
+  margin: 24rpx 0;
 }
 .record-page-dot {
   width: 12rpx;

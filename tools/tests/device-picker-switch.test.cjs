@@ -64,11 +64,7 @@ function createPage() {
       getNodeRecordWindow: () => ({ locked: true }),
       getRecordWindowHint: () => ''
     },
-    '../../utils/glucose-chart': require('../../utils/glucose-chart'),
-    '../../utils/vital-line-chart': {
-      METRIC_CHARTS: [{ metricType: 'HR', label: '心率', unit: 'bpm' }],
-      buildMetricSlides: () => []
-    }
+    '../../utils/glucose-chart': require('../../utils/glucose-chart')
   }
 
   const timers = []

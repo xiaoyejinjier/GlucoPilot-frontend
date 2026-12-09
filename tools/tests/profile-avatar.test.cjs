@@ -104,6 +104,34 @@ test('个性签名作为本人资料保存，电话号码展示不通过资料�
  assert.equal(payload.bio,'认真记录每一天');assert.equal(Object.hasOwn(payload,'phone'),false);p.onUnload()
 })
 
+test('独立签名编辑回填草稿，保留其它修改，点击保存资料才提交',async()=>{
+ const {p,state}=harness();await flush()
+ p.onField({currentTarget:{dataset:{key:'nickname'}},detail:{value:'新昵称'}})
+ p.onEditBio();const nav=state.navs[0],sent=[]
+ assert.match(nav.url,/profile-bio/);assert.equal(nav.url.includes('bio='),false)
+ nav.success({eventChannel:{emit:(...args)=>sent.push(args)}})
+ assert.equal(sent[0][0],'initBio');assert.equal(sent[0][1].bio,'')
+ nav.events.bioUpdated({bio:'认真记录每一天'})
+ p.fill({...person,bio:'服务端原签名'})
+ assert.equal(p.data.form.bio,'认真记录每一天');assert.equal(p.data.form.nickname,'新昵称')
+ assert.equal(state.calls.some(c=>c.key==='updateProfile'),false)
+ await p.onSave()
+ const payload=state.calls.find(c=>c.key==='updateProfile').args[0]
+ assert.equal(payload.bio,'认真记录每一天');assert.equal(payload.nickname,'新昵称');p.onUnload()
+})
+
+test('签名取消不改变资料，旧编辑会话和换账号后的回填均无效',async()=>{
+ const {p,state}=harness();await flush()
+ p.onEditBio();const old=state.navs.at(-1)
+ assert.equal(p.data.form.bio,'')
+ p.onEditBio();const latest=state.navs.at(-1)
+ old.events.bioUpdated({bio:'旧会话'});assert.equal(p.data.form.bio,'')
+ latest.events.bioUpdated({bio:'本次签名'});assert.equal(p.data.form.bio,'本次签名')
+ state.token='two';p.onShow();await flush()
+ latest.events.bioUpdated({bio:'旧账号隐私'});assert.equal(p.data.form.bio,'')
+ p.onUnload();latest.events.bioUpdated({bio:'销毁后内容'});assert.equal(p.data.form.bio,'')
+})
+
 test('MinIO私有桶的稳定头像路径可以保存，临时显示地址不替代登记身份',async()=>{
  const {p,state}=harness({upload:async()=>({id:'101',fileUrl:'/api/v1/media-files/avatars/101'})});await flush()
  await p.onChooseAvatar();assert.equal(p.data.form.avatarUrl,'/api/v1/media-files/avatars/101');assert.equal(p.data.avatarPreview,'')

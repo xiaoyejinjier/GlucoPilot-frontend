@@ -95,37 +95,32 @@
   line-height: 1.6;
 }
 
-.bio-field {
-  padding: 22rpx 0 8rpx;
-  border-bottom: none;
+.bio-summary {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex: 1;
+  min-width: 0;
 }
 
-.bio-field .label {
-  display: block;
-  width: auto;
-  margin-bottom: 14rpx;
-}
-
-.bio-input {
-  width: 100%;
-  min-height: 140rpx;
-  padding: 18rpx 22rpx;
-  box-sizing: border-box;
-  border-radius: 16rpx;
-  background: #f7faf9;
+.bio-preview {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: var(--fs-body);
-  line-height: 1.6;
   color: var(--ink);
+  text-align: right;
 }
 
 .bio-placeholder {
   color: var(--muted);
 }
 
-.save-card {
-  margin-top: 32rpx;
-  margin-bottom: 60rpx;
+.profile-save-actions {
+  padding-top: 16rpx;
 }
 
 .profile-link .input { color:var(--brand); }
 .field-arrow { margin-left:14rpx; font-size:36rpx; color:var(--brand); }
+.bio-summary .field-arrow { flex-shrink:0; }

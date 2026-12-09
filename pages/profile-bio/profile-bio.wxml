@@ -1,0 +1,17 @@
+<wxs module="i18n" src="/utils/i18n.wxs" />
+<view class="page-no-tab" style="{{displayStyle}}">
+  <view class="card signature-card">
+    <text class="signature-label">{{i18n.t('个性签名', locale)}}</text>
+    <view class="signature-line">
+      <textarea class="signature-input" value="{{bio}}" bindinput="onInput" maxlength="160" auto-height
+        disabled="{{!ready}}" show-confirm-bar="{{false}}" cursor-spacing="80"
+        placeholder="{{i18n.t('写一句话介绍自己', locale)}}" placeholder-class="signature-placeholder"
+        aria-label="{{i18n.t('个性签名', locale)}}" />
+    </view>
+    <view class="signature-count"><text>{{bio.length}} / 160</text></view>
+    <text class="signature-note">{{i18n.t('完成编辑后，返回资料页保存即可生效', locale)}}</text>
+    <view class="signature-actions">
+      <button class="btn-primary btn-block btn-sm ui-interactive" bindtap="onDone" disabled="{{!ready}}" hover-class="ui-pressed">{{i18n.t('完成', locale)}}</button>
+    </view>
+  </view>
+</view>
