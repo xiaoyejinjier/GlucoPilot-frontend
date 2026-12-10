@@ -1,5 +1,18 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm')
 const root=path.resolve(__dirname,'../..'),flush=async()=>{for(let i=0;i<30;i++)await Promise.resolve()}
+
+test('分享小程序使用公共入口和封面，不携带本人账号或健康数据',()=>{
+ const {p}=harness()
+ p.data.userInfo={phone:'13800000000',communityKey:'u123',nickname:'个人资料'}
+ p.data.avgGlucose='8.8'
+ const share=p.onShareAppMessage()
+ assert.equal(share.title,'GlucoPilot')
+ assert.equal(share.path,'/pages/login/login')
+ assert.equal(share.imageUrl,'/assets/share/glucopilot.png')
+ assert.ok(fs.existsSync(path.join(root,share.imageUrl.slice(1))))
+ assert.doesNotMatch(JSON.stringify(share),/13800000000|u123|个人资料|8\.8/)
+})
+
 function deferred(){let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b});return{promise,resolve,reject}}
 function harness(options={}){
  const state={token:'first',cache:{nickname:'旧缓存'},saves:[],calls:[],modals:[],navs:[],loading:0,reset:0,cleared:0}

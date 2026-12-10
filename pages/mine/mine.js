@@ -160,6 +160,15 @@ Page({
     wx.navigateTo({ url: e.currentTarget.dataset.url })
   },
 
+  /** 分享小程序入口，使用公共封面，避免默认截图包含个人资料和健康数据。 */
+  onShareAppMessage() {
+    return {
+      title: 'GlucoPilot',
+      path: '/pages/login/login',
+      imageUrl: '/assets/share/glucopilot.png'
+    }
+  },
+
   onDevicesTap() {
     if (!this.sessionActive(getToken(), this._mineEpoch)) return
     wx.navigateTo({ url: '/pages/devices/devices' })
