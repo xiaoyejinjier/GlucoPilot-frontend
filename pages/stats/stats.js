@@ -1,4 +1,16 @@
-const { fetchGlucoseSummary, fetchDayMeals, fetchVitalsDay, fetchGlucoseDeviceDay, fetchMyDevices } = require('../../services/api')
+const {
+  fetchGlucoseSummary,
+  fetchDayMeals,
+  fetchVitalsDay,
+  fetchVitalTrends,
+  fetchGlucoseDeviceDay,
+  fetchMyDevices
+} = require('../../services/api')
+const { buildVitalWeekCards } = require('../../utils/vital-week-charts')
+
+function settled(promise) {
+  return promise.then((value) => ({ value, error: null })).catch((error) => ({ value: null, error }))
+}
 
 const DEVICE_CATEGORY_TABS = [
   { key: 'ALL', label: '全部', category: '' },
@@ -111,7 +123,10 @@ Page({
     weekPickerMonthValue: '',
     weekPickerOptions: [],
     weekChartError: false,
-    loading: false
+    loading: false,
+    vitalWeekCards: [],
+    vitalWeekLoading: false,
+    vitalWeekLoadFailed: false
   },
 
   onLoad(options = {}) {
@@ -179,7 +194,11 @@ Page({
     if (this._calendarMonthKey !== `${year}-${month}`) this.setData({ calendarDays: [] })
     this.setData({ loading: true, weekLoadFailed: false, weekPoints: [],
       weekAvg: '--', weekMax: '--', weekMin: '--',
-      weekRangeText: getWeekRangeText(weekRange.startDate, weekRange.endDate) })
+      weekRangeText: getWeekRangeText(weekRange.startDate, weekRange.endDate),
+      vitalWeekCards: [],
+      vitalWeekLoading: this.data.activeView === 'glucose',
+      vitalWeekLoadFailed: false
+    })
     // 日期明细独立加载，月历汇总失败时仍能展示已成功读取的真实日记录。
     if (this.data.activeView === 'calendar' && this.data.viewMode === 'day') {
       this.buildDayRecords(this.data.selectedDay)
@@ -188,10 +207,15 @@ Page({
     // 仅血糖视图使用设备筛选，日历下方的日明细继续按所选设备读取。
     const glucoseDeviceId = this.data.activeView === 'glucose'
       ? this.data.glucoseSelectedDeviceId || undefined : undefined
+    if (this.data.activeView === 'glucose') {
+      this.loadVitalWeek(weekRange.startDate, weekRange.endDate, requestVersion)
+    }
     return fetchGlucoseSummary({ year, month, ...weekRange, ...(glucoseDeviceId ? { deviceId: glucoseDeviceId } : {}) })
       .then((summary) => {
         if (requestVersion !== this._summaryRequestVersion) return
         this._summary = summary
+        const startDate = summary.week.startDate || weekRange.startDate
+        const endDate = summary.week.endDate || weekRange.endDate
         this.setData({
           loading: false,
           monthRecordDays: summary.monthRecordDays,
@@ -202,10 +226,7 @@ Page({
           weekMin: summary.week.min == null ? '--' : String(summary.week.min),
           slotStats: summary.slotStats,
           weekPoints: summary.week.points,
-          weekRangeText: getWeekRangeText(
-            summary.week.startDate || weekRange.startDate,
-            summary.week.endDate || weekRange.endDate
-          )
+          weekRangeText: getWeekRangeText(startDate, endDate)
         }, () => {
           if (requestVersion !== this._summaryRequestVersion) return
           this.buildCalendar(summary.calendarMap)
@@ -217,6 +238,37 @@ Page({
         this.setData({ loading: false, weekLoadFailed: true })
         wx.showToast({ title: err.message || '统计加载失败', icon: 'none' })
       })
+  },
+
+  loadVitalWeek(startDate, endDate, requestVersion) {
+    const version = requestVersion || this._summaryRequestVersion || 0
+    this.setData({ vitalWeekLoading: true, vitalWeekLoadFailed: false })
+    return settled(fetchVitalTrends({ startDate, endDate })).then((result) => {
+      if (version !== this._summaryRequestVersion) return
+      if (result.error) {
+        this.setData({
+          vitalWeekCards: [],
+          vitalWeekLoading: false,
+          vitalWeekLoadFailed: true
+        })
+        if (result.error.code !== 40100) console.warn('加载其它体征一周失败', result.error)
+        return
+      }
+      const payload = result.value || {}
+      const from = payload.startDate || startDate
+      const to = payload.endDate || endDate
+      this.setData({
+        vitalWeekCards: buildVitalWeekCards(from, to, payload.metrics || []),
+        vitalWeekLoading: false,
+        vitalWeekLoadFailed: false
+      })
+    })
+  },
+
+  onRetryVitalWeek() {
+    const weekRange = this.getSelectedWeek()
+    const version = (this._summaryRequestVersion || 0)
+    return this.loadVitalWeek(weekRange.startDate, weekRange.endDate, version)
   },
 
   buildCalendar(calendarMap) {
