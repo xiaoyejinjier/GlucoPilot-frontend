@@ -12,10 +12,6 @@
       <button class="doctor-write-link" bindtap="onWriteReport" hover-class="ui-pressed">{{i18n.t('开始填写',locale)}} ↓</button>
     </view>
     <view class="consult-card patient-card">
-      <view wx:if="{{!previewMode && item.mine && (item.canEdit || item.canDelete)}}" class="consult-owner-actions">
-        <button wx:if="{{item.canEdit}}" class="consult-owner-action" bindtap="onEdit" disabled="{{saving}}">{{i18n.t('修改求助',locale)}}</button>
-        <button wx:if="{{item.canDelete}}" class="consult-owner-action consult-owner-delete" bindtap="onDelete" disabled="{{saving}}">{{i18n.t('删除求助',locale)}}</button>
-      </view>
       <view class="consult-heading"><text class="consult-pill">{{i18n.t(item.topicLabel,locale)}}</text><text class="consult-muted">{{i18n.t(item.statusLabel,locale)}}</text></view>
       <text class="consult-list-title">{{previewMode && !item.symptoms ? i18n.t('问诊单预览',locale) : i18n.content(contentTranslations, 'CONSULTATION_PREVIEW', item.id, 'title', item.title, locale)}}</text>
       <text wx:if="{{doctorView}}" class="patient-section-label">{{i18n.t('患者描述',locale)}}</text>
@@ -24,6 +20,10 @@
       <view wx:if="{{item.medicationNote}}" class="patient-note"><text class="patient-section-label">{{i18n.t('用药与过敏情况',locale)}}</text><text class="consult-body">{{i18n.content(contentTranslations, 'CONSULTATION_DETAIL', item.id, 'medicationNote', item.medicationNote, locale)}}</text></view>
       <view wx:if="{{photos.length}}" class="patient-note"><text class="patient-section-label">{{i18n.t('补充图片',locale)}}</text><view class="consult-photo-grid"><image wx:for="{{photos}}" wx:key="mediaId" class="consult-photo-cell" src="{{item.url}}" mode="aspectFill" data-url="{{item.url}}" bindtap="onPreviewPhoto" /></view></view>
       <view wx:if="{{photosError}}" class="consult-error" bindtap="loadPhotos">{{i18n.t(photosError,locale)}} · {{i18n.t('点击重试',locale)}}</view>
+    </view>
+    <view wx:if="{{!previewMode && item.mine && (item.canEdit || item.canDelete)}}" class="consult-owner-actions">
+      <button wx:if="{{item.canEdit}}" class="consult-owner-action" bindtap="onEdit" disabled="{{saving}}">{{i18n.t('修改求助',locale)}}</button>
+      <button wx:if="{{item.canDelete}}" class="consult-owner-action consult-owner-delete" bindtap="onDelete" disabled="{{saving}}">{{i18n.t('删除求助',locale)}}</button>
     </view>
     <view wx:if="{{(item.report || previewMode) && !item.canReply}}" class="consult-card report-card">
       <view class="consult-heading"><text class="consult-title">{{i18n.t('医生问诊单',locale)}}</text><text class="consult-pill">{{i18n.t(doctorView ? '已出具' : unlocked ? '已解锁' : report.ready ? '待查看' : '待医生出具',locale)}}</text></view>
