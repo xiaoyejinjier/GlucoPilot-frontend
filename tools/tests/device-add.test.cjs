@@ -128,7 +128,9 @@ test('入口沿用主题色且与九时段标题同排，独立全屏页原生�
   const config = JSON.parse(fs.readFileSync(path.join(root, 'pages/device-add/device-add.json'), 'utf8'))
   assert.equal(config.navigationBarTitleText, '添加设备')
   const recordTemplate = fs.readFileSync(path.join(root, 'pages/ai/ai.wxml'), 'utf8')
-  assert.match(recordTemplate, /record-section-heading[\s\S]*?今日九时段记录[\s\S]*?bindtap="onAddDevice"/)
+  // 入口在九时段标题同一行：已绑设备时进「切换设备」选择器，未绑定时直接进添加页
+  assert.match(recordTemplate, /record-section-heading[\s\S]*?今日九时段记录[\s\S]*?bindtap="onDeviceEntryTap"/)
+  assert.match(recordTemplate, /hasBoundDevices \? "切换设备" : "绑定设备"/)
   const style = fs.readFileSync(path.join(root, 'pages/ai/ai.wxss'), 'utf8')
   assert.match(style, /\.bind-device-link\s*\{[^}]*color:\s*var\(--brand\)/)
   const template = fs.readFileSync(path.join(root, 'pages/device-add/device-add.wxml'), 'utf8')
