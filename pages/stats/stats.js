@@ -295,7 +295,10 @@ Page({
       ;((mealDay && mealDay.meals) || []).forEach((meal) => { mealByNode[meal.nodeCode] = meal })
 
       const glucoseValues = (deviceDay.nodes || [])
-        .map((node) => Number(node.glucoseValue))
+        .map((node) => node.glucoseValue)
+        // 空值是「没测」，不是 0：Number(null) === 0 会把均值往下拽
+        .filter((value) => value !== null && value !== undefined && value !== '')
+        .map((value) => Number(value))
         .filter((value) => Number.isFinite(value))
       const dayRecords = GLUCOSE_NODES.map((node) => {
         if (node.isMeal) {
@@ -567,8 +570,11 @@ Page({
   },
 
   onMealDetailTap(e) {
+    // 「血糖」与「全部」两种分类下都渲染正餐行（wxml 的 meal-clickable 同样按这两种分类给），
+    // 守卫必须跟着放宽，否则「全部」下点「详情 ›」没反应
+    const categoryShowsMeals = this.data.deviceCategoryKey === 'GLUCOSE' || this.data.deviceCategoryKey === 'ALL'
     if (this.data.activeView !== 'calendar' || this.data.viewMode !== 'day'
-      || this.data.deviceCategoryKey !== 'GLUCOSE'
+      || !categoryShowsMeals
       || this.data.dayLoading || this.data.dayLoadFailed) return
     const id = e.currentTarget.dataset.id
     const record = this.data.dayRecords.find((item) => item.id === id)
