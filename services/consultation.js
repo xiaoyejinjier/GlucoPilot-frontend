@@ -39,6 +39,7 @@ module.exports = {
   issueReport: (id, payload) => post(`/consultations/${encodeURIComponent(id)}/report`, payload, { auth: true }),
   detail: id => get(`/consultations/${encodeURIComponent(id)}`, null, { auth: true }),
   report: id => get(`/consultation-reports/${encodeURIComponent(id)}`, null, { auth: true }),
+  summary: id => get(`/consultations/${encodeURIComponent(id)}/summary`, null, { auth: true }),
   publish: payload => post('/consultations', payload, { auth: true }),
   update: (id, payload) => put(`/consultations/${encodeURIComponent(id)}`, payload, { auth: true }),
   remove: (id, version) => del(`/consultations/${encodeURIComponent(id)}`, { version }, { auth: true }),

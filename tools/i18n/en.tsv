@@ -2531,3 +2531,15 @@ SN：	SN:\s
 永久删除本设备同步的体征、样本/流水及写入的九时段血糖；手填/OCR 保留。	Permanently deletes vitals, sync samples/logs and nine-slot glucose written by this device. Manual/OCR entries are kept.
 将永久删除该设备同步的体征、同步样本，以及本设备写入的九时段血糖（手填/OCR 保留），且不可恢复。确定继续？	This permanently deletes vitals, sync samples, and nine-slot glucose written by this device (manual/OCR kept). This cannot be undone. Continue?
 删除该设备同步的体征、同步样本/流水，以及本设备写入的九时段血糖（手填/OCR 保留）。设备保持绑定。此操作不可恢复。	Deletes vitals, sync samples/logs, and nine-slot glucose written by this device (manual/OCR kept). The device stays linked. This cannot be undone.
+AI 病例摘要	AI case summary
+AI 生成	AI generated
+摘要生成中，稍后刷新查看	Generating the summary. Refresh to check again.
+摘要生成失败	Summary generation failed
+主诉	Chief complaint
+评估结论	Assessment
+用药调整	Medication changes
+生活方式建议	Lifestyle advice
+复诊安排	Follow-up
+风险提示	Warnings
+健康数据快照	Health data snapshot
+摘要由 AI 生成，仅供医生与本人参考，不替代医生评估。	This summary is AI-generated for reference by the doctor and the patient, and does not replace the doctor's assessment.

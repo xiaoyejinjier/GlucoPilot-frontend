@@ -11,6 +11,8 @@ Page({
     previewMode: false,
     item: null,
     report: null,
+    summary: null,
+    summaryError: '',
     unlocked: false,
     doctorView: false,
     showPaymentFooter: false,
@@ -56,6 +58,8 @@ Page({
       this.setData({
         item: null,
         report: null,
+        summary: null,
+        summaryError: '',
         unlocked: false,
         doctorView: false,
         showPaymentFooter: false,
@@ -158,7 +162,77 @@ Page({
     if (!social.active(this) || !this.data.item || !this.data.item.detailsVisible) {
       return
     }
-    await this.loadPhotos()
+    await Promise.all([this.loadPhotos(), this.loadSummary()])
+  },
+  /** AI 病例摘要：报告出具后才有；本人与接诊医生均可见。失败不打断主流程。 */
+  async loadSummary() {
+    const version = this._communityVersion,
+      run = this._run
+    try {
+      const report = this.data.item && this.data.item.report
+      if (!report || report.ready !== true) {
+        return
+      }
+      const summary = await api.summary(this._id)
+      if (social.active(this, version) && run === this._run) {
+        this.setData({ summary: this.buildSummaryView(summary), summaryError: '' })
+      }
+    } catch (error) {
+      if (social.active(this, version) && run === this._run) {
+        this.setData({ summaryError: error.message || '摘要加载失败' })
+      }
+    }
+  },
+  onSummaryRetry() {
+    this.loadSummary()
+  },
+  /** 把后端 SummaryView 拍平成 wxml 好渲染的展示模型，坏值一律降级为空。 */
+  buildSummaryView(summary) {
+    if (!summary) {
+      return null
+    }
+    const snapshot = summary.dataSnapshot || {}
+    const glucose = snapshot.glucose || {}
+    const medication = snapshot.medication || {}
+    const pct = (value) =>
+      typeof value === 'number' && value >= 0 && value <= 1
+        ? Math.round(value * 100) + '%'
+        : value == null
+          ? ''
+          : String(value)
+    const snapshotLines = []
+    if (glucose.recordCount != null) {
+      const parts = [`记录 ${glucose.recordCount} 次`]
+      if (glucose.avg != null) parts.push(`平均 ${glucose.avg} mmol/L`)
+      if (glucose.inRangeRate != null) parts.push(`达标率 ${pct(glucose.inRangeRate)}`)
+      snapshotLines.push({ label: '血糖', value: parts.join(' · ') })
+    }
+    if (medication.current) {
+      snapshotLines.push({ label: '当前用药', value: medication.current })
+    }
+    const medicationActions = summary.medicationActions || []
+    const lifestyleActions = summary.lifestyleActions || []
+    const redFlags = summary.redFlags || []
+    return {
+      status: summary.status,
+      failureReason: summary.failureReason,
+      summaryText: summary.summaryText,
+      chiefComplaint: summary.chiefComplaint,
+      assessmentDigest: summary.assessmentDigest,
+      medicationActions,
+      lifestyleActions,
+      followUp: summary.followUp,
+      redFlags,
+      snapshotLines,
+      hasStructured: !!(
+        summary.chiefComplaint ||
+        summary.assessmentDigest ||
+        medicationActions.length ||
+        lifestyleActions.length ||
+        summary.followUp ||
+        redFlags.length
+      )
+    }
   },
   async loadPhotos() {
     const version = this._communityVersion,

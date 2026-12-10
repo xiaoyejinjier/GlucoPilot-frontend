@@ -25,6 +25,58 @@
       <button wx:if="{{item.canEdit}}" class="consult-owner-action" bindtap="onEdit" disabled="{{saving}}">{{i18n.t('修改求助',locale)}}</button>
       <button wx:if="{{item.canDelete}}" class="consult-owner-action consult-owner-delete" bindtap="onDelete" disabled="{{saving}}">{{i18n.t('删除求助',locale)}}</button>
     </view>
+    <view wx:if="{{summary}}" class="consult-card summary-card">
+      <view class="consult-heading"><text class="consult-title">{{i18n.t('AI 病例摘要',locale)}}</text><text class="consult-pill summary-pill">{{i18n.t('AI 生成',locale)}}</text></view>
+      <view wx:if="{{summary.status === 'PENDING'}}" class="summary-status">
+        <view class="summary-status-mark" aria-hidden="true"></view>
+        <text class="consult-body">{{i18n.t('摘要生成中，稍后刷新查看',locale)}}</text>
+      </view>
+      <view wx:elif="{{summary.status === 'FAILED'}}" class="summary-status summary-failed">
+        <text class="consult-body">{{i18n.t('摘要生成失败',locale)}}<text wx:if="{{summary.failureReason}}">：{{summary.failureReason}}</text></text>
+      </view>
+      <block wx:elif="{{summary.status === 'READY'}}">
+        <view wx:if="{{summary.summaryText}}" class="summary-section">
+          <text class="consult-body">{{summary.summaryText}}</text>
+        </view>
+        <view wx:if="{{summary.chiefComplaint}}" class="summary-section">
+          <text class="patient-section-label">{{i18n.t('主诉',locale)}}</text>
+          <text class="consult-body">{{summary.chiefComplaint}}</text>
+        </view>
+        <view wx:if="{{summary.assessmentDigest}}" class="summary-section">
+          <text class="patient-section-label">{{i18n.t('评估结论',locale)}}</text>
+          <text class="consult-body">{{summary.assessmentDigest}}</text>
+        </view>
+        <view wx:if="{{summary.medicationActions.length}}" class="summary-section">
+          <text class="patient-section-label">{{i18n.t('用药调整',locale)}}</text>
+          <view wx:for="{{summary.medicationActions}}" wx:key="index" class="summary-li">
+            <text>{{item.action}}</text>
+            <text wx:if="{{item.drug}}">：{{item.drug}}</text>
+            <text wx:if="{{item.note}}">（{{item.note}}）</text>
+          </view>
+        </view>
+        <view wx:if="{{summary.lifestyleActions.length}}" class="summary-section">
+          <text class="patient-section-label">{{i18n.t('生活方式建议',locale)}}</text>
+          <view wx:for="{{summary.lifestyleActions}}" wx:key="index" class="summary-li">
+            <text>{{item.action}}</text>
+            <text wx:if="{{item.note}}">（{{item.note}}）</text>
+          </view>
+        </view>
+        <view wx:if="{{summary.followUp}}" class="summary-section">
+          <text class="patient-section-label">{{i18n.t('复诊安排',locale)}}</text>
+          <text class="consult-body">{{summary.followUp}}</text>
+        </view>
+        <view wx:if="{{summary.redFlags.length}}" class="summary-section">
+          <text class="patient-section-label">{{i18n.t('风险提示',locale)}}</text>
+          <view wx:for="{{summary.redFlags}}" wx:key="index" class="summary-li summary-red"><text>{{item}}</text></view>
+        </view>
+        <view wx:if="{{summary.snapshotLines.length}}" class="summary-section">
+          <text class="patient-section-label">{{i18n.t('健康数据快照',locale)}}</text>
+          <view wx:for="{{summary.snapshotLines}}" wx:key="label" class="summary-li"><text class="summary-li-label">{{item.label}}</text><text>{{item.value}}</text></view>
+        </view>
+        <text class="summary-disclaimer">{{i18n.t('摘要由 AI 生成，仅供医生与本人参考，不替代医生评估。',locale)}}</text>
+      </block>
+      <view wx:if="{{summaryError}}" class="consult-error" bindtap="onSummaryRetry">{{i18n.t(summaryError,locale)}} · {{i18n.t('点击重试',locale)}}</view>
+    </view>
     <view wx:if="{{(item.report || previewMode) && !item.canReply}}" class="consult-card report-card">
       <view class="consult-heading"><text class="consult-title">{{i18n.t('医生问诊单',locale)}}</text><text class="consult-pill">{{i18n.t(doctorView ? '已出具' : unlocked ? '已解锁' : report.ready ? '待查看' : '待医生出具',locale)}}</text></view>
       <view wx:if="{{report.ready || previewMode}}" class="consult-doctor"><view class="doctor-identity-mark" aria-hidden="true">{{i18n.t('医',locale)}}</view><view class="consult-doctor-copy"><text>{{report.doctorName || i18n.t('接诊医生',locale)}}</text><text>{{report.specialty || i18n.t('医生接诊后展示身份与专业信息',locale)}}</text></view></view>
