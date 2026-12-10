@@ -32,6 +32,18 @@
     </view>
   </view>
 
+  <view class="card">
+    <view class="section-title">{{i18n.t("语音播报", locale)}}</view>
+    <view class="tts-row">
+      <view class="tts-text">
+        <text class="tts-title">{{i18n.t("自动播报回答", locale)}}</text>
+        <text class="tts-hint">{{i18n.t("开启后，小语答完会自动念一遍；只在聊天页前台生效。", locale)}}</text>
+      </view>
+      <switch checked="{{ttsAutoPlay}}" bindchange="onTtsAutoPlay" color="#1F4E79" />
+    </view>
+    <text class="tip-line">{{i18n.t("每条回答下方也有「播报」按钮，可随时单条播放。", locale)}}</text>
+  </view>
+
   <view class="card tip-card">
     <text class="tip-line">{{i18n.t("当前：字号 " + (fontSize) + " · 主题 " + (themeLabel), locale)}}</text>
     <text class="tip-line">{{i18n.t("切换后立即生效，返回其他页面即可看到。", locale)}}</text>

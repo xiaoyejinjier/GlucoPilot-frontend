@@ -13,7 +13,8 @@ function tryAutoCloudPull(opts) {
   const options = opts || {}
   const app = typeof getApp === 'function' ? getApp() : null
   if (!app || !app.globalData) return Promise.resolve(null)
-  if (!app.globalData.isLoggedIn || !getToken()) return Promise.resolve(null)
+  const token = getToken()
+  if (!app.globalData.isLoggedIn || !token) return Promise.resolve(null)
   if (app.globalData.disclaimerRequired) return Promise.resolve(null)
 
   const now = Date.now()
@@ -26,6 +27,9 @@ function tryAutoCloudPull(opts) {
 
   return pullDeviceCloud({})
     .then((result) => {
+      // 请求在途时可能已经换了账号：旧账号的响应既不能当新账号的数据用，
+      // 也不能把节流时间写到新账号头上（会让新账号 15 分钟内不再自动同步）。
+      if (getToken() !== token) return null
       wx.setStorageSync(STORAGE_KEY, now)
       return result
     })

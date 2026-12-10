@@ -79,3 +79,26 @@
 .tip-card .tip-line + .tip-line {
   margin-top: 8rpx;
 }
+/* 语音播报：左侧两行说明 + 右侧开关，与其它 card 的左右留白一致 */
+.tts-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24rpx;
+}
+
+.tts-text {
+  display: flex;
+  flex-direction: column;
+  gap: 6rpx;
+}
+
+.tts-title {
+  font-size: var(--fs-body);
+}
+
+.tts-hint {
+  font-size: var(--fs-small);
+  color: var(--text-secondary, #8a8f99);
+  line-height: 1.5;
+}

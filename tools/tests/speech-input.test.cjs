@@ -218,7 +218,12 @@ function voicePage(deferRender = false) {
   const app = { globalData: { isLoggedIn: true } }, sent = [], gestures = [], renders = []
   vm.runInNewContext(fs.readFileSync(path.join(root, 'pages/voice/voice.js'), 'utf8'), {
     Page: value => { definition = value }, getApp: () => app, wx: { hideKeyboard() {} },
-    require: name => name.endsWith('/request') ? { getToken: () => 'account-one' } : {}, clearTimeout() {}
+    require: name => name.endsWith('/request')
+      ? { getToken: () => 'account-one' }
+      // 播报播放器：这里只验证"发送前会停播"，所以给个能记录调用的空实现
+      : name.endsWith('/speech-player')
+        ? { stop() {}, play: () => Promise.resolve(), subscribe: () => () => {} }
+        : {}, clearTimeout() {}
   })
   const page = { ...definition, _historyToken: 'account-one', data: { ...JSON.parse(JSON.stringify(definition.data)), inputValue: '旧草稿', historyReady: true },
     setData(value, callback) { Object.assign(this.data, value); if (callback) { if (deferRender) renders.push(callback); else callback() } },

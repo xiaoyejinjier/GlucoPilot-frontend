@@ -255,3 +255,11 @@
   color: var(--voice-muted);
   background: var(--surface);
 }
+
+/* 播报按钮所在的行动区：只给「已完成且非错误」的回答显示 */
+.wx-msg-actions {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  margin-top: 14rpx;
+}

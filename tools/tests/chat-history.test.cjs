@@ -127,6 +127,8 @@ function createChatPage(options = {}) {
         ? api.fetchChatHistory(id, params)
         : Promise.resolve({ messages: [], hasMore: false, nextBeforeSeq: null })
     },
+    // 页面 onShow 会读一次设置里的自动播报开关；测试默认关
+    fetchMe: () => Promise.resolve({ settings: { ttsAutoPlay: false } }),
     sendChatMessage: () => Promise.resolve({ id: '101' }),
     streamChatCompletion: () => ({ abort() {} })
   }
@@ -136,7 +138,8 @@ function createChatPage(options = {}) {
     '../../utils/chat-sessions': chatSessions,
     '../../utils/request': { getToken: () => 'token' },
     '../../services/api': apiStub,
-    '../../utils/media': { uploadChatImage: () => Promise.resolve({ id: '9' }) }
+    '../../utils/media': { uploadChatImage: () => Promise.resolve({ id: '9' }) },
+    '../../utils/speech-player': { stop() {}, play: () => Promise.resolve(), speak: () => Promise.resolve(), subscribe: () => () => {} }
   }
   vm.runInNewContext(fs.readFileSync(path.join(root, 'pages/voice/voice.js'), 'utf8'), {
     Page(value) {

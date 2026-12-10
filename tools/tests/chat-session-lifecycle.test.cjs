@@ -275,7 +275,10 @@ function createChatPage(options = {}) {
     createChatSession: (type) => { state.calls.push({ name: 'createChatSession', args: [type] }); return api.createChatSession(type) },
     fetchChatHistory: (id, params) => { state.calls.push({ name: 'fetchChatHistory', args: [id, params] }); return api.fetchChatHistory ? api.fetchChatHistory(id, params) : Promise.resolve({ messages: [], hasMore: false, nextBeforeSeq: null }) },
     sendChatMessage: (id, payload) => { state.calls.push({ name: 'sendChatMessage', args: [id, payload] }); return api.sendChatMessage(id, payload) },
-    streamChatCompletion: (id, payload, handlers) => { state.calls.push({ name: 'streamChatCompletion', args: [id, payload] }); return { abort() {} } }
+    streamChatCompletion: (id, payload, handlers) => { state.calls.push({ name: 'streamChatCompletion', args: [id, payload] }); return { abort() {} } },
+    // 页面进 onShow 时会读一次设置拿「自动播报」开关；测试默认关着，
+    // 所以不会走到合成接口（这里也不提供 synthesizeSpeech）。
+    fetchMe: () => Promise.resolve({ settings: { ttsAutoPlay: false } })
   }
   const dependencies = {
     '../../utils/locales/en': require('../../utils/locales/en'),
@@ -283,7 +286,15 @@ function createChatPage(options = {}) {
     '../../utils/chat-sessions': chatSessions,
     '../../utils/request': { getToken: () => 'token' },
     '../../services/api': apiStub,
-    '../../utils/media': { uploadChatImage: options.uploadChatImage || (() => Promise.resolve({ id: '9', fileUrl: 'http://example.invalid/x.png' })) }
+    '../../utils/media': { uploadChatImage: options.uploadChatImage || (() => Promise.resolve({ id: '9', fileUrl: 'http://example.invalid/x.png' })) },
+    // 播报在会话状态机里只做两件事：发送前停播、回合结束后按开关播报。
+    // 这里给个空实现，避免测试去碰 InnerAudioContext。
+    '../../utils/speech-player': {
+      stop() {},
+      play: () => Promise.resolve(),
+      speak: () => Promise.resolve(),
+      subscribe: () => () => {}
+    }
   }
   const wx = {
     showToast: (item) => state.toasts.push(item),

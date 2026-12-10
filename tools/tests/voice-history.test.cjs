@@ -21,10 +21,11 @@ function harness(fetch = async () => ({ records: [row(1), row(2)], hasMore: fals
     getOrCreateChatSession: async () => ({ id: String(++state.sessionCalls) }),
     fetchChatHistory: (...args) => { state.fetches.push(args); return Promise.resolve(fetch(...args)).then(chatSessions.normalizeHistoryPage) },
     sendChatMessage: (...args) => { state.sends.push(args); return Promise.resolve({ id: '99' }) },
-    streamChatCompletion: () => ({ abort() {} })
+    streamChatCompletion: () => ({ abort() {} }),
+    fetchMe: async () => ({ settings: { ttsAutoPlay: false } })
   }
   const dependencies = { '../../utils/locales/en': require('../../utils/locales/en'), '../../utils/display': { applyDisplayToCurrentPage() {} },
-    '../../services/api': api, '../../utils/chat-sessions': chatSessions, '../../utils/media': {}, '../../utils/request': { getToken: () => state.token } }
+    '../../services/api': api, '../../utils/chat-sessions': chatSessions, '../../utils/media': {}, '../../utils/speech-player': { stop() {}, play: () => Promise.resolve(), speak: () => Promise.resolve(), subscribe: () => () => {} }, '../../utils/request': { getToken: () => state.token } }
   vm.runInNewContext(fs.readFileSync(path.join(root, 'pages/voice/voice.js'), 'utf8'), {
     Page: value => { definition = value }, getApp: () => app,
     require: name => { assert.ok(dependencies[name], name); return dependencies[name] },

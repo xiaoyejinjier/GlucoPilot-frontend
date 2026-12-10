@@ -20,7 +20,9 @@ Page({
       { id: 'simple', label: '简洁白' }
     ],
     theme: 'green',
-    themeLabel: '经典蓝'
+    themeLabel: '经典蓝',
+    /** 回答自动播报；服务端 user_setting.tts_auto_play 是唯一数据源，默认关。 */
+    ttsAutoPlay: false
   },
 
   onLoad() {
@@ -29,6 +31,8 @@ Page({
     fetchMe()
       .then((me) => {
         saveDisplaySettings({ fontSize: fontNameOf(me.fontSize), theme: themeIdOf(me.themeCode) })
+        const settings = (me && me.settings) || {}
+        this.setData({ ttsAutoPlay: !!settings.ttsAutoPlay })
         this.loadAndApply()
       })
       .catch(() => null)
@@ -81,5 +85,21 @@ Page({
     const t = THEME_MAP[id] || THEME_MAP.green
     this.setData({ theme: id, themeLabel: t.label })
     this.applyNow()
+  },
+
+  /**
+   * 自动播报开关：先本地生效再落库，失败则回滚——开关状态与库里不一致，
+   * 会让用户下次进来发现"我明明开过"。
+   */
+  onTtsAutoPlay(e) {
+    const next = !!e.detail.value
+    const previous = this.data.ttsAutoPlay
+    this.setData({ ttsAutoPlay: next })
+    updateSettings({ ttsAutoPlay: next })
+      .then(() => wx.showToast({ title: next ? '已开启自动播报' : '已关闭自动播报', icon: 'none' }))
+      .catch((err) => {
+        this.setData({ ttsAutoPlay: previous })
+        wx.showToast({ title: err.message || '设置失败，请重试', icon: 'none' })
+      })
   }
 })

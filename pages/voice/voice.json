@@ -5,6 +5,7 @@
   "usingComponents": {
     "assistant-mascot": "/components/assistant-mascot/assistant-mascot",
     "chat-markdown": "/components/chat-markdown/chat-markdown",
-    "speech-input": "/components/speech-input/speech-input"
+    "speech-input": "/components/speech-input/speech-input",
+    "speech-play": "/components/speech-play/speech-play"
   }
 }

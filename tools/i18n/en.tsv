@@ -2487,3 +2487,13 @@ SN：	SN:\s
 当日测量	Today's measurements
 收缩压	Systolic
 舒张压	Diastolic
+播报	Play aloud
+停止	Stop
+语音播报	Voice playback
+自动播报回答	Read replies aloud automatically
+开启后，小语答完会自动念一遍；只在聊天页前台生效。	When on, replies are read aloud once after they finish; only while the chat page is in front.
+每条回答下方也有「播报」按钮，可随时单条播放。	Each reply also has a Play aloud button for one-off playback.
+已开启自动播报	Auto playback on
+已关闭自动播报	Auto playback off
+设置失败，请重试	Save failed, please retry
+播报失败，稍后再试	Playback failed, please retry
