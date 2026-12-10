@@ -505,9 +505,33 @@ function bindDevice(payload) {
   }, { auth: true }).then(mapDeviceItem)
 }
 
-/** 解绑本人设备（清空归属，保留档案）。 */
-function unbindDevice(id) {
-  return post(`/devices/${id}/unbind`, {}, { auth: true })
+/**
+ * 解绑本人设备（清空归属，保留档案；服务端会撤销云授权）。
+ * @param {string|number} id
+ * @param {{ deleteHistory?: boolean }} [options]
+ */
+function unbindDevice(id, options) {
+  const body = {
+    deleteHistory: !!(options && options.deleteHistory)
+  }
+  return post(`/devices/${id}/unbind`, body, { auth: true }).then((data) => ({
+    vitalDeleted: Number((data && data.vitalDeleted) || 0),
+    vitalSampleDeleted: Number((data && data.vitalSampleDeleted) || 0),
+    glucoseSampleDeleted: Number((data && data.glucoseSampleDeleted) || 0),
+    syncLogDeleted: Number((data && data.syncLogDeleted) || 0),
+    glucoseRecordDeleted: Number((data && data.glucoseRecordDeleted) || 0)
+  }))
+}
+
+/** 清除该设备可归因历史（体征/同步样本与流水/设备源九时段），不解绑。 */
+function clearDeviceHistory(id) {
+  return post(`/devices/${id}/history/clear`, {}, { auth: true }).then((data) => ({
+    vitalDeleted: Number((data && data.vitalDeleted) || 0),
+    vitalSampleDeleted: Number((data && data.vitalSampleDeleted) || 0),
+    glucoseSampleDeleted: Number((data && data.glucoseSampleDeleted) || 0),
+    syncLogDeleted: Number((data && data.syncLogDeleted) || 0),
+    glucoseRecordDeleted: Number((data && data.glucoseRecordDeleted) || 0)
+  }))
 }
 
 /**
@@ -610,6 +634,52 @@ function fetchVitalsSummary(date, deviceId) {
     selectedDeviceId: (data && data.selectedDeviceId) || null,
     devices: Array.isArray(data && data.devices) ? data.devices : [],
     metrics: Array.isArray(data && data.metrics) ? data.metrics : []
+  }))
+}
+
+/**
+ * 其它体征趋势点（不插值、不补零）。
+ * @param {string|{date?:string,startDate?:string,endDate?:string,deviceId?:string|number}} dateOrOptions
+ *   字符串=单日；对象可传 date 或成对 startDate/endDate（最多 7 日按日聚合）
+ * @param {string|number} [deviceId] 空=各指标独立主源设备（对象里也可带 deviceId）
+ */
+function fetchVitalTrends(dateOrOptions, deviceId) {
+  const query = {}
+  let fallbackDate = ''
+  if (dateOrOptions && typeof dateOrOptions === 'object') {
+    if (dateOrOptions.startDate && dateOrOptions.endDate) {
+      query.startDate = String(dateOrOptions.startDate)
+      query.endDate = String(dateOrOptions.endDate)
+      fallbackDate = query.endDate
+    } else if (dateOrOptions.date) {
+      query.date = String(dateOrOptions.date)
+      fallbackDate = query.date
+    }
+    if (deviceId == null && dateOrOptions.deviceId != null && dateOrOptions.deviceId !== '') {
+      deviceId = dateOrOptions.deviceId
+    }
+  } else {
+    query.date = String(dateOrOptions || '')
+    fallbackDate = query.date
+  }
+  if (deviceId != null && deviceId !== '') query.deviceId = String(deviceId)
+  return get('/vitals/trends', query, { auth: true }).then((data) => ({
+    date: (data && data.date) || fallbackDate,
+    startDate: (data && data.startDate) || query.startDate || null,
+    endDate: (data && data.endDate) || query.endDate || null,
+    selectedDeviceId: (data && data.selectedDeviceId) || null,
+    metrics: Array.isArray(data && data.metrics) ? data.metrics.map((metric) => ({
+      metricType: String((metric && metric.metricType) || '').toUpperCase(),
+      unit: (metric && metric.unit) || '',
+      deviceId: metric && metric.deviceId != null ? String(metric.deviceId) : '',
+      deviceName: (metric && metric.deviceName) || '',
+      sampleCount: Number(metric && metric.sampleCount) || 0,
+      points: Array.isArray(metric && metric.points) ? metric.points.map((point) => ({
+        recordedAt: (point && point.recordedAt) || '',
+        value: point && point.value != null ? Number(point.value) : null,
+        secondaryValue: point && point.secondaryValue != null ? Number(point.secondaryValue) : null
+      })) : []
+    })) : []
   }))
 }
 
@@ -916,6 +986,7 @@ module.exports = {
   fetchMyDevices,
   bindDevice,
   unbindDevice,
+  clearDeviceHistory,
   fetchDeviceSyncLogs,
   fetchDeviceSyncSamples,
   syncDeviceGlucose,
@@ -924,6 +995,7 @@ module.exports = {
   revokeDeviceCloudAuth,
   pullDeviceCloud,
   fetchVitalsSummary,
+  fetchVitalTrends,
   fetchVitalsDay,
   createSimDeviceAndSync,
   syncMockGlucose,

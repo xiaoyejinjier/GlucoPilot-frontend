@@ -6,8 +6,10 @@ const {
   fetchGlucoseRecords,
   fetchGlucoseDeviceDay,
   fetchMyDevices,
-  fetchVitalsSummary
+  fetchVitalsSummary,
+  fetchVitalTrends
 } = require('../../services/api')
+const { buildVitalStatCards } = require('../../utils/vital-stat-charts')
 
 const VITAL_METRIC_LABELS = {
   BP: '血压',
@@ -137,6 +139,7 @@ Page({
     glucoseSelectedDeviceId: '',
     glucoseDeviceOptions: [],
     vitalMetrics: [],
+    vitalStatCards: [],
     vitalDeviceOptions: [],
     vitalSelectedDeviceId: '',
     vitalLoading: false,
@@ -701,6 +704,7 @@ Page({
     if (!token) {
       this.setData({
         vitalMetrics: [],
+        vitalStatCards: [],
         vitalDeviceOptions: [],
         vitalSelectedDeviceId: '',
         vitalLoading: false,
@@ -714,32 +718,45 @@ Page({
     const syncVersion = (this._vitalSyncVersion || 0) + 1
     this._vitalSyncVersion = syncVersion
     this.setData({ vitalLoading: true, vitalLoadFailed: false })
-    return fetchVitalsSummary(recordDate, selectedDeviceId || undefined)
-      .then((payload) => {
-        if (syncVersion !== this._vitalSyncVersion || this._visible === false || getToken() !== token) return
-        const metrics = Array.isArray(payload.metrics) ? payload.metrics.map(mapVitalMetric) : []
-        const devices = (payload.devices || []).map((device) => {
-          const category = String(device.deviceCategory || '').toUpperCase()
-          return {
-            deviceId: String(device.deviceId || ''),
-            deviceName: device.deviceName || '未命名设备',
-            deviceCategory: category,
-            categoryLabel: DEVICE_CATEGORY_LABELS[category] || category || '设备'
-          }
-        })
+    return Promise.all([
+      settled(fetchVitalsSummary(recordDate, selectedDeviceId || undefined)),
+      settled(fetchVitalTrends(recordDate, selectedDeviceId || undefined))
+    ]).then(([summaryResult, trendResult]) => {
+      if (syncVersion !== this._vitalSyncVersion || this._visible === false || getToken() !== token) return
+      if (summaryResult.error) {
         this.setData({
-          vitalMetrics: metrics,
-          vitalDeviceOptions: devices,
-          vitalSelectedDeviceId: payload.selectedDeviceId ? String(payload.selectedDeviceId) : '',
+          vitalMetrics: [],
+          vitalStatCards: [],
           vitalLoading: false,
-          vitalLoadFailed: false
+          vitalLoadFailed: true
         })
+        if (summaryResult.error.code !== 40100) console.warn('加载体征汇总失败', summaryResult.error)
+        return
+      }
+      const payload = summaryResult.value || {}
+      const trends = trendResult.error ? [] : ((trendResult.value && trendResult.value.metrics) || [])
+      if (trendResult.error && trendResult.error.code !== 40100) {
+        console.warn('加载体征趋势失败', trendResult.error)
+      }
+      const metrics = Array.isArray(payload.metrics) ? payload.metrics.map(mapVitalMetric) : []
+      const devices = (payload.devices || []).map((device) => {
+        const category = String(device.deviceCategory || '').toUpperCase()
+        return {
+          deviceId: String(device.deviceId || ''),
+          deviceName: device.deviceName || '未命名设备',
+          deviceCategory: category,
+          categoryLabel: DEVICE_CATEGORY_LABELS[category] || category || '设备'
+        }
       })
-      .catch((err) => {
-        if (syncVersion !== this._vitalSyncVersion || this._visible === false) return
-        this.setData({ vitalMetrics: [], vitalLoading: false, vitalLoadFailed: true })
-        if (err && err.code !== 40100) console.warn('加载体征汇总失败', err)
+      this.setData({
+        vitalMetrics: metrics,
+        vitalStatCards: buildVitalStatCards(metrics, trends),
+        vitalDeviceOptions: devices,
+        vitalSelectedDeviceId: payload.selectedDeviceId ? String(payload.selectedDeviceId) : '',
+        vitalLoading: false,
+        vitalLoadFailed: false
       })
+    })
   },
 
   syncTodayFromServer() {

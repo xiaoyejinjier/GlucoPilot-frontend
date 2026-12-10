@@ -223,6 +223,53 @@
         </block>
         <text wx:else class="sync-log-empty">{{i18n.t("暂无同步记录（仅记录本功能上线后的同步）", locale)}}</text>
       </view>
+      <button
+        class="search-button serial-save danger-outline ui-interactive"
+        loading="{{clearingHistory}}"
+        disabled="{{clearingHistory}}"
+        bindtap="onClearDeviceHistory"
+        hover-class="ui-pressed"
+        hover-start-time="0"
+        hover-stay-time="90"
+        hover-stop-propagation="{{true}}"
+      >{{i18n.t("清除该设备历史", locale)}}</button>
+      <text class="serial-footnote">{{i18n.t("删除本设备同步的体征、样本/流水及写入的九时段血糖；手填/OCR 保留，设备保持绑定。", locale)}}</text>
+    </view>
+  </view>
+
+  <view wx:if="{{unbindVisible}}" class="serial-overlay">
+    <view class="serial-mask" bindtap="onCloseUnbind"></view>
+    <view class="serial-panel" catchtap="noop">
+      <view class="serial-heading">
+        <text>{{i18n.t("解绑设备", locale)}}</text>
+        <text wx:if="{{!unbinding}}" class="serial-close ui-interactive" bindtap="onCloseUnbind" aria-role="button" hover-class="ui-pressed" hover-start-time="0" hover-stay-time="90" hover-stop-propagation="{{true}}">{{i18n.t("取消", locale)}}</text>
+      </view>
+      <text class="serial-note">{{i18n.t((unbindNote), locale)}}</text>
+      <text class="serial-footnote">{{i18n.t("默认保留该设备已同步的测量与历史；勾选下方选项可在解绑时一并删除。", locale)}}</text>
+      <view
+        class="unbind-option ui-interactive"
+        bindtap="onToggleUnbindDeleteHistory"
+        hover-class="ui-pressed"
+        hover-start-time="0"
+        hover-stay-time="90"
+        hover-stop-propagation="{{true}}"
+      >
+        <view class="unbind-check {{unbindDeleteHistory ? 'on' : ''}}"></view>
+        <view class="unbind-option-copy">
+          <text class="unbind-option-title">{{i18n.t("同时删除该设备历史", locale)}}</text>
+          <text class="unbind-option-desc">{{i18n.t("永久删除本设备同步的体征、样本/流水及写入的九时段血糖；手填/OCR 保留。", locale)}}</text>
+        </view>
+      </view>
+      <button
+        class="search-button serial-save ui-interactive"
+        loading="{{unbinding}}"
+        disabled="{{unbinding}}"
+        bindtap="onConfirmUnbind"
+        hover-class="ui-pressed"
+        hover-start-time="0"
+        hover-stay-time="90"
+        hover-stop-propagation="{{true}}"
+      >{{i18n.t(unbindDeleteHistory ? "删除历史并解绑" : "确认解绑", locale)}}</button>
     </view>
   </view>
 
