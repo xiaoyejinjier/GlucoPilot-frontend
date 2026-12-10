@@ -826,7 +826,8 @@ function transcribeSpeech(payload) {
  * 命中服务端缓存时是毫秒级返回，重复点同一条不会重复计费。
  */
 function synthesizeSpeech(payload) {
-  return post('/speech-syntheses', payload, { auth: true, timeout: 30000 })
+  // 长回答会被拆成多段并发合成，服务端一次性返回全部段；30 秒会卡在边缘（8 段以上必超时）
+  return post('/speech-syntheses', payload, { auth: true, timeout: 60000 })
 }
 
 /** ---------- statistics ---------- */

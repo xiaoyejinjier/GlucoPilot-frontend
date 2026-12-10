@@ -43,11 +43,18 @@ function harness(options = {}) {
   const contexts = []
   const pending = []
   let contextCount = 0
+  let lastContext = null
   const wx = {
     getStorageSync: () => 'token-1',
     createInnerAudioContext() {
       contextCount += 1
       const ctx = audioContext(calls)
+      const rawPlay = ctx.play
+      // 记录「最近一次真正起播的实例」：A/B 交替后，结束信号要打在它身上
+      ctx.play = function play() {
+        lastContext = ctx
+        rawPlay.call(this)
+      }
       contexts.push(ctx)
       return ctx
     },
@@ -81,6 +88,9 @@ function harness(options = {}) {
         wx,
         console,
         Promise,
+        // 播放器的失败重试与落盘淘汰都用计时器
+        setTimeout,
+        clearTimeout,
         require: (name) =>
           name.endsWith('/config') ? modules['/config'] : modules['/request']
       })
@@ -89,7 +99,7 @@ function harness(options = {}) {
     return code
   }
 
-  return { wx, calls, downloads, toasts, contexts, pending, load, contextCount: () => contextCount }
+  return { wx, calls, downloads, toasts, contexts, pending, load, contextCount: () => contextCount, lastContext: () => lastContext }
 }
 
 test('下载地址不能重复拼接 /api/v1（否则 404：「音频下载失败」）', async () => {
@@ -105,19 +115,37 @@ test('下载地址不能重复拼接 /api/v1（否则 404：「音频下载失�
   )
 })
 
-test('播放器只创建一个 InnerAudioContext，重复播放会先停掉上一条', async () => {
+test('播放器用两个实例交替：新的一段先起播，再停掉上一段', async () => {
   const env = harness()
   const player = env.load('utils/speech-player.js')
 
   await player.play({ assetKey: 'k1', audioUrl: '/api/v1/speech-syntheses/k1' })
   await player.play({ assetKey: 'k2', audioUrl: '/api/v1/speech-syntheses/k2' })
 
-  assert.equal(env.contextCount(), 1, '无论播几条都复用同一个实例')
-  const firstStop = env.calls.indexOf('stop')
-  const secondPlay = env.calls.lastIndexOf('play:2.mp3')
-  assert.ok(firstStop >= 0 && firstStop < secondPlay, '播第二条前先停掉第一条')
+  // 两个实例轮流：同一个实例上 stop→换 src→play 会被部分机型吞掉（段间卡住不动）
+  assert.equal(env.contextCount(), 2, 'A/B 两个实例，不是每次新建')
+  assert.deepEqual(
+    env.calls,
+    ['play:1.mp3', 'play:2.mp3', 'stop'],
+    '先起播新的一段，再停掉上一段'
+  )
   // header 对象来自 vm 沙箱，原型不同，转成普通对象再比较
   assert.deepEqual(JSON.parse(JSON.stringify(env.downloads[0].header)), { Authorization: 'Bearer token-1' })
+})
+
+test('预取窗口：起播后立即下载后面几段，且同一段不重复下载', async () => {
+  const env = harness()
+  const player = env.load('utils/speech-player.js')
+  const segments = [0, 1, 2, 3, 4].map((i) => ({
+    assetKey: `s${i}`,
+    audioUrl: `/api/v1/speech-syntheses/s${i}`
+  }))
+
+  await player.speak({ segments })
+
+  // 首段 + 窗口 3（s1..s3）：s4 不预取，避免一条长回答一次打满网络
+  assert.equal(env.downloads.length, 4, '首段 + 预取 3 段')
+  assert.equal(new Set(env.downloads.map((d) => d.url)).size, 4, '同一段只下载一次')
 })
 
 test('同一条音频第二次播放不再下载（复用临时文件）', async () => {
@@ -174,6 +202,8 @@ test('播报按钮：点击 → 合成 → 播放；再点一次停止', async (
       wx,
       console,
       Promise,
+      setTimeout,
+      clearTimeout,
       require: (name) =>
         name.endsWith('/config')
           ? { baseUrl: 'http://localhost' }
@@ -198,6 +228,8 @@ test('播报按钮：点击 → 合成 → 播放；再点一次停止', async (
     wx,
     console,
     Promise,
+    setTimeout,
+    clearTimeout,
     require: (name) => {
       if (name.endsWith('/api')) return apiStub
       if (name.endsWith('/speech-player')) return player
@@ -239,6 +271,8 @@ test('播报按钮：空文本不触发合成，失败时提示', async () => {
       wx,
       console,
       Promise,
+      setTimeout,
+      clearTimeout,
       require: (name) =>
         name.endsWith('/config')
           ? { baseUrl: 'http://localhost' }
@@ -262,6 +296,8 @@ test('播报按钮：空文本不触发合成，失败时提示', async () => {
     wx,
     console,
     Promise,
+    setTimeout,
+    clearTimeout,
     require: (name) => {
       if (name.endsWith('/api')) return apiStub
       if (name.endsWith('/speech-player')) return player
@@ -304,11 +340,12 @@ test('多段回答：一段播完自动播下一段，顺序与返回一致', as
   })
   assert.deepEqual(env.calls.filter((c) => c.startsWith('play:')), ['play:1.mp3'], '先播第一段')
 
-  env.contexts[0]._ended()
+  // A/B 实例交替：结束信号要打在「刚起播的那个实例」上
+  env.lastContext()._ended()
   await flush()
-  env.contexts[0]._ended()
+  env.lastContext()._ended()
   await flush()
-  env.contexts[0]._ended()
+  env.lastContext()._ended()
   await flush()
 
   assert.deepEqual(
