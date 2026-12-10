@@ -21,7 +21,9 @@ function createPage(fetch, wxOverrides = {}) {
   const calls = { queries: [], draw: 0, updates: 0, dayQueries: [] }
   const dependencies = {
     '../../utils/locales/en': require('../../utils/locales/en'),
+    '../../utils/vital-week-charts': require('../../utils/vital-week-charts'),
     '../../services/api': {
+      fetchVitalTrends: async () => ({ metrics: [] }),
       fetchMyDevices: async () => [],
       fetchGlucoseDeviceDay: async () => ({ nodes: [], deviceOptions: [] }),
       fetchVitalsDay: async () => ({ devices: [], deviceOptions: [] }),

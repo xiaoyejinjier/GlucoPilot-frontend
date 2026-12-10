@@ -18,10 +18,12 @@ function createPage(options = {}) {
   const canvas = { getContext: () => ctx }
   const dependencies = {
     '../../utils/locales/en': require('../../utils/locales/en'),
+    '../../utils/vital-stat-charts': require('../../utils/vital-stat-charts'),
     '../../utils/constants': { GLUCOSE_NODES, getGlucoseStatus }, '../../utils/glucose-chart': chart,
     '../../services/api': {
       fetchVitalsSummary: async () => ({ metrics: [], devices: [] }),
       fetchGlucoseDeviceDay: async () => ({ nodes: [], deviceOptions: [] }),
+      fetchVitalTrends: async () => ({ metrics: [] }),
       fetchMyDevices: async () => [],
       fetchDayBoard: async () => options.board ? options.board() : { nodes: [] },
       fetchDayMeals: async () => options.meals ? options.meals() : { meals: [] },

@@ -8,6 +8,7 @@ function mount(options={}) {
  let definition
  const queries=[],days=[],vitals=[]
  const api={
+  fetchVitalTrends:async()=>({metrics:[]}),
   fetchMyDevices:async()=>typeof options.devices==='function'?options.devices():options.devices || [],
   fetchGlucoseSummary:async query=>{
    queries.push({...query})

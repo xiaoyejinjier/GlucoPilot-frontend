@@ -30,6 +30,7 @@ function createPage() {
 
   const dependencies = {
     '../../utils/locales/en': require('../../utils/locales/en'),
+    '../../utils/vital-stat-charts': require('../../utils/vital-stat-charts'),
     '../../utils/constants': require('../../utils/constants'),
     '../../services/api': {
       fetchDayBoard: async () => ({ nodes: [] }),
@@ -46,7 +47,8 @@ function createPage() {
         glucoseDayRequests.push(entry)
         return request.promise
       },
-      fetchVitalsSummary: async () => ({ metrics: [], deviceOptions: [], selectedDeviceId: null })
+      fetchVitalsSummary: async () => ({ metrics: [], deviceOptions: [], selectedDeviceId: null }),
+      fetchVitalTrends: async () => ({ metrics: [] })
     },
     '../../utils/request': { getToken: () => state.token },
     '../../utils/storage': {

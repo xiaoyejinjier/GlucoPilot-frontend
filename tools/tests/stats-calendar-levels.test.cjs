@@ -13,6 +13,7 @@ function createPage(options = {}) {
   let definition
   const calls = { summaries: [], glucose: [], meals: [], photos: [], updates: 0 }
   const api = {
+    fetchVitalTrends: async () => ({ metrics: [] }),
     fetchMyDevices: async () => [],
     fetchGlucoseDeviceDay: async (date, deviceId) => {
       const query = { startDate: date, endDate: date, deviceId }
@@ -38,6 +39,7 @@ function createPage(options = {}) {
   }
   const dependencies = {
     '../../utils/locales/en': require('../../utils/locales/en'),
+    '../../utils/vital-week-charts': require('../../utils/vital-week-charts'),
     '../../services/api': api, '../../utils/constants': { GLUCOSE_NODES }, '../../utils/stats-week': dates,
     '../../utils/meal-details': require('../../utils/meal-details'),
     '../../utils/glucose-chart': require('../../utils/glucose-chart'),
