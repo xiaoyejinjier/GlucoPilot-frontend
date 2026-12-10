@@ -169,7 +169,8 @@ Page({
       this.openCancelRecoverModal(err.body.data)
       return
     }
-    wx.showToast({ title: err.message || '登录失败', icon: 'none' })
+    // err 可能是 null/undefined（请求层吞掉异常或空错误），兜底文案不能崩
+    wx.showToast({ title: (err && err.message) || '登录失败', icon: 'none' })
   },
 
   openCancelRecoverModal(payload) {
