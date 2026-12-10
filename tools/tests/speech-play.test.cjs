@@ -40,17 +40,25 @@ function harness(options = {}) {
   const calls = []
   const downloads = []
   const toasts = []
+  const contexts = []
+  const pending = []
   let contextCount = 0
   const wx = {
     getStorageSync: () => 'token-1',
     createInnerAudioContext() {
       contextCount += 1
-      return audioContext(calls)
+      const ctx = audioContext(calls)
+      contexts.push(ctx)
+      return ctx
     },
     downloadFile(option) {
       downloads.push(option)
       if (options.downloadFails) {
         option.fail({ errMsg: 'download fail' })
+        return
+      }
+      if (options.manual) {
+        pending.push({ option, file: `/tmp/${downloads.length}.mp3` })
         return
       }
       option.success({ statusCode: 200, tempFilePath: `/tmp/${downloads.length}.mp3` })
@@ -81,7 +89,7 @@ function harness(options = {}) {
     return code
   }
 
-  return { wx, calls, downloads, toasts, load, contextCount: () => contextCount }
+  return { wx, calls, downloads, toasts, contexts, pending, load, contextCount: () => contextCount }
 }
 
 test('下载地址不能重复拼接 /api/v1（否则 404：「音频下载失败」）', async () => {
@@ -279,4 +287,73 @@ test('播报按钮：空文本不触发合成，失败时提示', async () => {
   await flush()
   assert.equal(component.data.phase, 'idle', '失败回到待播')
   assert.equal(toasts[0].title, '今天的语音播报次数已用完', '把服务端的额度文案透出')
+})
+
+test('多段回答：一段播完自动播下一段，顺序与返回一致', async () => {
+  const env = harness()
+  const player = env.load('utils/speech-player.js')
+
+  await player.speak({
+    assetKey: 'a1',
+    audioUrl: '/api/v1/speech-syntheses/a1',
+    segments: [
+      { assetKey: 'a1', audioUrl: '/api/v1/speech-syntheses/a1' },
+      { assetKey: 'a2', audioUrl: '/api/v1/speech-syntheses/a2' },
+      { assetKey: 'a3', audioUrl: '/api/v1/speech-syntheses/a3' }
+    ]
+  })
+  assert.deepEqual(env.calls.filter((c) => c.startsWith('play:')), ['play:1.mp3'], '先播第一段')
+
+  env.contexts[0]._ended()
+  await flush()
+  env.contexts[0]._ended()
+  await flush()
+  env.contexts[0]._ended()
+  await flush()
+
+  assert.deepEqual(
+    env.calls.filter((c) => c.startsWith('play:')),
+    ['play:1.mp3', 'play:2.mp3', 'play:3.mp3'],
+    '按返回顺序连播，且每段之间先 stop 再设 src'
+  )
+  assert.equal(player.currentPhase(), 'idle', '最后一段播完回到 idle')
+})
+
+test('停止后过期的下载回调不能再出声', async () => {
+  const env = harness({ manual: true })
+  const player = env.load('utils/speech-player.js')
+  const speaking = player.speak({
+    segments: [
+      { assetKey: 'b1', audioUrl: '/api/v1/speech-syntheses/b1' },
+      { assetKey: 'b2', audioUrl: '/api/v1/speech-syntheses/b2' }
+    ]
+  })
+
+  player.stop()
+  env.pending[0].option.success({ statusCode: 200, tempFilePath: env.pending[0].file })
+  await flush()
+  await speaking
+
+  assert.deepEqual(env.calls.filter((c) => c.startsWith('play:')), [], '停止之后到达的下载不该播放')
+  assert.equal(player.currentPhase(), 'idle')
+})
+
+test('isPlayingKey 命中队列里任意一段，停止后全部为假', async () => {
+  const env = harness()
+  const player = env.load('utils/speech-player.js')
+
+  await player.speak({
+    segments: [
+      { assetKey: 'c1', audioUrl: '/api/v1/speech-syntheses/c1' },
+      { assetKey: 'c2', audioUrl: '/api/v1/speech-syntheses/c2' }
+    ]
+  })
+
+  assert.equal(player.isPlayingKey('c1'), true, '首段正在播')
+  assert.equal(player.isPlayingKey('c2'), true, '同一条回答的其它段也算「在播」')
+  assert.equal(player.isPlayingKey('other'), false)
+
+  player.stop()
+  assert.equal(player.isPlayingKey('c1'), false)
+  assert.equal(player.isPlayingKey('c2'), false)
 })

@@ -292,6 +292,7 @@ function createChatPage(options = {}) {
     '../../utils/speech-player': {
       stop() {},
       play: () => Promise.resolve(),
+      speak: () => Promise.resolve(),
       subscribe: () => () => {}
     }
   }

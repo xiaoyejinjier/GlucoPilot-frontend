@@ -139,7 +139,7 @@ function createChatPage(options = {}) {
     '../../utils/request': { getToken: () => 'token' },
     '../../services/api': apiStub,
     '../../utils/media': { uploadChatImage: () => Promise.resolve({ id: '9' }) },
-    '../../utils/speech-player': { stop() {}, play: () => Promise.resolve(), subscribe: () => () => {} }
+    '../../utils/speech-player': { stop() {}, play: () => Promise.resolve(), speak: () => Promise.resolve(), subscribe: () => () => {} }
   }
   vm.runInNewContext(fs.readFileSync(path.join(root, 'pages/voice/voice.js'), 'utf8'), {
     Page(value) {

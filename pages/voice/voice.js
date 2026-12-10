@@ -124,6 +124,10 @@ Page({
   /**
    * 自动播报：只在用户打开开关、且这条回答确实有正文时才念。
    * 失败静默——自动播报是增值功能，不该因为它弹错误打断阅读。
+   *
+   * 长回答会被服务端切成多段，`speechPlayer.speak` 负责队列连播（只播第一段等于念不完整）。
+   * 自动播报不点亮消息上的「停止」按钮：那个按钮的播放态由组件自己点出来时维护，
+   * 自动播报期间用户再点一次按钮就是从第一段重播，行为一致、不会叠音。
    */
   maybeAutoSpeak(text) {
     if (!this._ttsAutoPlay) return
@@ -131,7 +135,7 @@ Page({
     if (!content) return
     api
       .synthesizeSpeech({ text: content, voice: this._ttsVoice || undefined })
-      .then((data) => speechPlayer.play(data))
+      .then((data) => speechPlayer.speak(data))
       .catch((err) => console.warn('[voice] 自动播报失败', err))
   },
 

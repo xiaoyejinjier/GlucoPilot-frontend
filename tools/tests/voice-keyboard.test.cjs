@@ -19,7 +19,7 @@ function createPage(options = {}) {
     '../../utils/display': { applyDisplayToCurrentPage() {} },
     '../../services/api': { getOrCreateChatSession: async () => ({ id: 1 }), fetchMe: async () => ({ settings: { ttsAutoPlay: false } }) },
     '../../utils/media': {},
-    '../../utils/speech-player': { stop() {}, play: () => Promise.resolve(), subscribe: () => () => {} },
+    '../../utils/speech-player': { stop() {}, play: () => Promise.resolve(), speak: () => Promise.resolve(), subscribe: () => () => {} },
     '../../utils/chat-sessions': require('../../utils/chat-sessions'),
     '../../utils/request': { getToken: () => 'test-token' }
   }

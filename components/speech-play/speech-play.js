@@ -33,7 +33,9 @@ Component({
     attached() {
       this._assetKey = ''
       this._unsubscribe = player.subscribe((state) => {
-        const mine = this._assetKey && state.key === this._assetKey
+        // 一条回答可能被切成多段：groupKey 是本条回答的首段，key 是当前正在播的段
+        const mine =
+          this._assetKey && (state.groupKey === this._assetKey || state.key === this._assetKey)
         if (state.phase === 'playing' && mine) {
           this.setData({ phase: 'playing' })
         } else if (state.phase === 'idle') {
@@ -66,7 +68,8 @@ Component({
         .synthesizeSpeech({ text, voice: this.data.voice || undefined })
         .then((data) => {
           this._assetKey = (data && data.assetKey) || ''
-          return player.play(data)
+          // speak 支持 segments：长回答会按段连播，而不是只念前 120 字
+          return player.speak(data)
         })
         .catch((err) => {
           this.setData({ phase: 'idle' })
