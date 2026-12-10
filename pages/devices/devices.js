@@ -4,6 +4,7 @@ const {
   fetchMyDevices,
   bindDevice,
   unbindDevice,
+  clearDeviceHistory,
   syncDeviceGlucose,
   pullDeviceCloud,
   revokeDeviceCloudAuth,
@@ -128,6 +129,11 @@ Page({
     bindName: '',
     binding: false,
     unbinding: false,
+    unbindVisible: false,
+    unbindDevice: null,
+    unbindNote: '',
+    unbindDeleteHistory: false,
+    clearingHistory: false,
     simVisible: false,
     simProvider: 'MOCK',
     simRange: 'day',
@@ -169,6 +175,11 @@ Page({
         bindDraft: {},
         binding: false,
         unbinding: false,
+        unbindVisible: false,
+        unbindDevice: null,
+        unbindNote: '',
+        unbindDeleteHistory: false,
+        clearingHistory: false,
         simVisible: false,
         simCreating: false,
         syncLogsExpanded: false,
@@ -210,6 +221,11 @@ Page({
       loading: false,
       binding: false,
       unbinding: false,
+      unbindVisible: false,
+      unbindDevice: null,
+      unbindNote: '',
+      unbindDeleteHistory: false,
+      clearingHistory: false,
       bindVisible: false,
       snVisible: false,
       detailVisible: false,
@@ -530,33 +546,108 @@ Page({
     }
     const device = this.data.boundDevices.find((d) => d.id === String(id))
     if (!device) return
+    this.setData({
+      unbindVisible: true,
+      unbindDevice: device,
+      unbindNote: '确定解绑「' + device.deviceName + '」？',
+      unbindDeleteHistory: false
+    })
+  },
+
+  onCloseUnbind() {
+    if (this.data.unbinding) return
+    this.setData({ unbindVisible: false, unbindDevice: null, unbindNote: '', unbindDeleteHistory: false })
+  },
+
+  onToggleUnbindDeleteHistory() {
+    if (this.data.unbinding) return
+    this.setData({ unbindDeleteHistory: !this.data.unbindDeleteHistory })
+  },
+
+  async onConfirmUnbind() {
+    if (!this.current() || this.data.unbinding || !this.data.unbindDevice) return
+    const device = this.data.unbindDevice
+    const deleteHistory = !!this.data.unbindDeleteHistory
+    if (deleteHistory) {
+      const confirmed = await new Promise((resolve) => {
+        wx.showModal({
+          title: '确认删除历史',
+          content: '将永久删除该设备同步的体征、同步样本，以及本设备写入的九时段血糖（手填/OCR 保留），且不可恢复。确定继续？',
+          // 微信 confirmText 最多 4 个汉字，超长会直接 fail
+          confirmText: '确认删除',
+          confirmColor: '#cf222e',
+          success: (res) => resolve(!!res.confirm),
+          fail: () => resolve(false)
+        })
+      })
+      if (!confirmed || !this.current()) return
+    }
+    const token = this._token
+    const lifecycle = this._lifecycle
+    this.setData({ unbinding: true })
+    try {
+      await unbindDevice(device.id, { deleteHistory })
+      if (!this.current(token, lifecycle)) return
+      this.applyList(
+        this.data.boundDevices.filter((d) => d.id !== device.id),
+        this.data.drafts
+      )
+      this.setData({
+        unbindVisible: false,
+        unbindDevice: null,
+        unbindNote: '',
+        unbindDeleteHistory: false
+      })
+      if (this.data.detailVisible && this.data.detail && this.data.detail.id === device.id) {
+        this.setData({ detailVisible: false, syncLogsExpanded: false, syncLogs: [] })
+      }
+      wx.showToast({
+        title: deleteHistory ? '已解绑并清除历史' : '已解绑',
+        icon: 'success'
+      })
+      await this.refresh()
+    } catch (error) {
+      if (this.current(token, lifecycle)) {
+        wx.showToast({ title: error.message || '解绑失败', icon: 'none' })
+      }
+    } finally {
+      if (this.current(token, lifecycle)) this.setData({ unbinding: false })
+    }
+  },
+
+  onClearDeviceHistory() {
+    if (!this.current() || this.data.clearingHistory || !this.data.detail || !this.data.detail.id) return
+    const device = this.data.detail
     const token = this._token
     const lifecycle = this._lifecycle
     wx.showModal({
-      title: '解绑设备',
-      content: '确定解绑「' + device.deviceName + '」？已有测量记录会保留。',
-      confirmText: '解绑',
+      title: '清除该设备历史',
+      content: '删除该设备同步的体征、同步样本/流水，以及本设备写入的九时段血糖（手填/OCR 保留）。设备保持绑定。此操作不可恢复。',
+      confirmText: '清除',
+      confirmColor: '#cf222e',
       success: async (result) => {
-        if (!result.confirm || !this.current(token, lifecycle) || this.data.unbinding) return
-        this.setData({ unbinding: true })
+        if (!result.confirm || !this.current(token, lifecycle) || this.data.clearingHistory) return
+        this.setData({ clearingHistory: true })
         try {
-          await unbindDevice(device.id)
+          await clearDeviceHistory(device.id)
           if (!this.current(token, lifecycle)) return
-          this.applyList(
-            this.data.boundDevices.filter((d) => d.id !== device.id),
-            this.data.drafts
-          )
-          if (this.data.detailVisible && this.data.detail && this.data.detail.id === device.id) {
-            this.setData({ detailVisible: false, syncLogsExpanded: false, syncLogs: [] })
-          }
-          wx.showToast({ title: '已解绑', icon: 'success' })
+          this.setData({
+            syncLogs: [],
+            syncLogsExpanded: false,
+            syncSampleStats: { count: 0, avgText: '—', minText: '—', maxText: '—' },
+            syncSampleChart: emptySyncSampleChart(),
+            syncSampleSyncedAt: '',
+            syncSampleEmpty: true,
+            syncSampleError: ''
+          })
+          wx.showToast({ title: '历史已清除', icon: 'success' })
           await this.refresh()
         } catch (error) {
           if (this.current(token, lifecycle)) {
-            wx.showToast({ title: error.message || '解绑失败', icon: 'none' })
+            wx.showToast({ title: error.message || '清除失败', icon: 'none' })
           }
         } finally {
-          if (this.current(token, lifecycle)) this.setData({ unbinding: false })
+          if (this.current(token, lifecycle)) this.setData({ clearingHistory: false })
         }
       }
     })

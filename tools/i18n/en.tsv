@@ -2511,3 +2511,22 @@ SN：	SN:\s
 本周暂无血压、心率、血氧、体重或睡眠数据。	No BP, HR, SpO2, weight, or sleep data this week.
 周均睡眠占 24h	Avg sleep of 24h
 本周暂无	None this week
+确定解绑	Unlink
+同时删除该设备历史	Also delete this device history
+永久删除本设备同步的体征与同步样本/流水；不含九时段手填血糖。	Permanently delete vitals and sync samples/logs from this device; nine-slot manual glucose is not included.
+默认保留该设备已同步的测量与历史；勾选下方选项可在解绑时一并删除。	Synced readings and history are kept by default. Tick below to delete them when unlinking.
+删除历史并解绑	Delete history and unlink
+确认解绑	Confirm unlink
+清除该设备历史	Clear this device history
+仅删除本设备同步的体征与同步样本/流水；九时段手填血糖不受影响，设备保持绑定。	Only deletes vitals and sync samples/logs from this device. Nine-slot manual glucose is kept, and the device stays linked.
+已解绑并清除历史	Unlinked and history cleared
+历史已清除	History cleared
+清除失败	Unable to clear
+确认删除历史	Confirm history deletion
+将永久删除该设备同步的体征与同步样本（不含九时段手填血糖），且不可恢复。确定继续？	This permanently deletes vitals and sync samples from this device (not nine-slot manual glucose) and cannot be undone. Continue?
+删除并解绑	Delete and unlink
+仅删除该设备同步的体征与同步样本/流水，设备保持绑定。九时段血糖不会删除。此操作不可恢复。	Only deletes vitals and sync samples/logs from this device. The device stays linked. Nine-slot glucose is kept. This cannot be undone.
+删除本设备同步的体征、样本/流水及写入的九时段血糖；手填/OCR 保留，设备保持绑定。	Deletes vitals, sync samples/logs and nine-slot glucose written by this device. Manual/OCR entries are kept, and the device stays linked.
+永久删除本设备同步的体征、样本/流水及写入的九时段血糖；手填/OCR 保留。	Permanently deletes vitals, sync samples/logs and nine-slot glucose written by this device. Manual/OCR entries are kept.
+将永久删除该设备同步的体征、同步样本，以及本设备写入的九时段血糖（手填/OCR 保留），且不可恢复。确定继续？	This permanently deletes vitals, sync samples, and nine-slot glucose written by this device (manual/OCR kept). This cannot be undone. Continue?
+删除该设备同步的体征、同步样本/流水，以及本设备写入的九时段血糖（手填/OCR 保留）。设备保持绑定。此操作不可恢复。	Deletes vitals, sync samples/logs, and nine-slot glucose written by this device (manual/OCR kept). The device stays linked. This cannot be undone.

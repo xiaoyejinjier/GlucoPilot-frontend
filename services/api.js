@@ -505,9 +505,33 @@ function bindDevice(payload) {
   }, { auth: true }).then(mapDeviceItem)
 }
 
-/** 解绑本人设备（清空归属，保留档案）。 */
-function unbindDevice(id) {
-  return post(`/devices/${id}/unbind`, {}, { auth: true })
+/**
+ * 解绑本人设备（清空归属，保留档案；服务端会撤销云授权）。
+ * @param {string|number} id
+ * @param {{ deleteHistory?: boolean }} [options]
+ */
+function unbindDevice(id, options) {
+  const body = {
+    deleteHistory: !!(options && options.deleteHistory)
+  }
+  return post(`/devices/${id}/unbind`, body, { auth: true }).then((data) => ({
+    vitalDeleted: Number((data && data.vitalDeleted) || 0),
+    vitalSampleDeleted: Number((data && data.vitalSampleDeleted) || 0),
+    glucoseSampleDeleted: Number((data && data.glucoseSampleDeleted) || 0),
+    syncLogDeleted: Number((data && data.syncLogDeleted) || 0),
+    glucoseRecordDeleted: Number((data && data.glucoseRecordDeleted) || 0)
+  }))
+}
+
+/** 清除该设备可归因历史（体征/同步样本与流水/设备源九时段），不解绑。 */
+function clearDeviceHistory(id) {
+  return post(`/devices/${id}/history/clear`, {}, { auth: true }).then((data) => ({
+    vitalDeleted: Number((data && data.vitalDeleted) || 0),
+    vitalSampleDeleted: Number((data && data.vitalSampleDeleted) || 0),
+    glucoseSampleDeleted: Number((data && data.glucoseSampleDeleted) || 0),
+    syncLogDeleted: Number((data && data.syncLogDeleted) || 0),
+    glucoseRecordDeleted: Number((data && data.glucoseRecordDeleted) || 0)
+  }))
 }
 
 /**
@@ -962,6 +986,7 @@ module.exports = {
   fetchMyDevices,
   bindDevice,
   unbindDevice,
+  clearDeviceHistory,
   fetchDeviceSyncLogs,
   fetchDeviceSyncSamples,
   syncDeviceGlucose,

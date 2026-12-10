@@ -65,6 +65,8 @@ function t(value, locale) {
   if (match) return t(match[1], locale) + ({'条':' records','次':' times','天':' days'})[match[2]];
   match = pattern('^确定解绑「(.*)」？已有测量记录会保留。$').exec(key);
   if (match) return 'Unlink "' + match[1] + '"? Existing readings will be kept.';
+  match = pattern('^确定解绑「(.*)」？$').exec(key);
+  if (match) return 'Unlink "' + match[1] + '"?';
   match = pattern('^当前已是最新版本 v(.*)$').exec(key);
   if (match) return 'Already up to date: v' + match[1];
   match = pattern('^本月平均血糖 ([\\d.]+) mmol/L(?:，波动区间 ([\\d.~]+))?，已打卡 (\\d+) 天。$').exec(key);

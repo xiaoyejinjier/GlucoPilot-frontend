@@ -2,11 +2,12 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 function deferred(){let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b});return{promise,resolve,reject}}
 function setup(){
   let definition,token='account-a',drafts=[{id:'draft-a',sn:'SN-A',name:'我的设备'}]
-  const calls={list:[],bind:[],unbind:[],sync:[],logs:[],samples:[],toasts:[],modals:[],guide:0,stopped:0}
+  const calls={list:[],bind:[],unbind:[],clearHistory:[],sync:[],logs:[],samples:[],toasts:[],modals:[],guide:0,stopped:0}
   const api={
     fetchMyDevices(){const request=deferred();calls.list.push(request);return request.promise},
     bindDevice(payload){const request=deferred();calls.bind.push({...request,payload});return request.promise},
-    unbindDevice(id){const request=deferred();calls.unbind.push({...request,id});return request.promise},
+    unbindDevice(id,options){const request=deferred();calls.unbind.push({...request,id,options:options||{}});return request.promise},
+    clearDeviceHistory(id){const request=deferred();calls.clearHistory.push({...request,id});return request.promise},
     syncDeviceGlucose(payload){const request=deferred();calls.sync.push({...request,payload});return request.promise},
     pullDeviceCloud(){return Promise.resolve({})},
     revokeDeviceCloudAuth(){return Promise.resolve({})},
@@ -57,8 +58,54 @@ test('切换账号后绑定回调不能删除新账号草稿或刷新新账号�
   const {page,calls,setToken}=setup();const start=page.onShow();calls.list[0].resolve([]);await start;page.onConfirmBind(event('draft-a'));const pending=page.onSubmitBind();setToken('account-b');const next=page.onShow();calls.list[1].resolve([]);await next;calls.bind[0].resolve(device);await pending
   assert.equal(page.data.drafts.length,1);assert.equal(page.data.boundCount,0);assert.equal(calls.list.length,2)
 })
-test('解绑需要确认且迟到确认不会向另一账号发送请求',async()=>{
-  const {page,calls,setToken}=setup();const start=page.onShow();calls.list[0].resolve([device]);await start;page.onUnbind(event('1'));setToken('account-b');await calls.modals[0].success({confirm:true});assert.equal(calls.unbind.length,0)
+test('解绑需要面板确认，勾选删除历史会二次确认，迟到确认不会向另一账号发送请求',async()=>{
+  const {page,calls,setToken}=setup();const start=page.onShow();calls.list[0].resolve([device]);await start
+  page.onUnbind(event('1'))
+  assert.equal(page.data.unbindVisible,true)
+  assert.equal(page.data.unbindDeleteHistory,false)
+  assert.equal(calls.unbind.length,0)
+  page.onToggleUnbindDeleteHistory()
+  assert.equal(page.data.unbindDeleteHistory,true)
+  const deleting=page.onConfirmUnbind()
+  assert.equal(calls.modals.length,1)
+  assert.match(calls.modals[0].content,/九时段血糖/)
+  assert.match(calls.modals[0].content,/手填\/OCR 保留/)
+  assert.ok(String(calls.modals[0].confirmText||'').length<=4)
+  setToken('account-b')
+  await calls.modals[0].success({confirm:true})
+  await deleting
+  assert.equal(calls.unbind.length,0)
+
+  setToken('account-a')
+  const again=page.onShow();calls.list[1].resolve([device]);await again
+  page.onUnbind(event('1'))
+  const keep=page.onConfirmUnbind()
+  assert.equal(calls.modals.length,1)
+  assert.equal(calls.unbind.length,1)
+  assert.equal(calls.unbind[0].id,'1')
+  assert.equal(calls.unbind[0].options.deleteHistory,false)
+  calls.unbind[0].resolve({vitalDeleted:0,vitalSampleDeleted:0,glucoseSampleDeleted:0,syncLogDeleted:0})
+  await new Promise(setImmediate)
+  calls.list[2].resolve([]);await keep
+  assert.equal(page.data.unbindVisible,false)
+  assert.equal(calls.toasts.at(-1).title,'已解绑')
+})
+test('详情页可清除设备历史且保持绑定',async()=>{
+  const {page,calls}=setup();const start=page.onShow();calls.list[0].resolve([device]);await start
+  page.onDetail(event('1'));page.onClearDeviceHistory()
+  assert.equal(calls.modals.length,1)
+  const clearing=Promise.resolve(calls.modals[0].success({confirm:true}))
+  await new Promise(setImmediate)
+  assert.equal(calls.clearHistory.length,1)
+  assert.equal(calls.clearHistory[0].id,'1')
+  calls.clearHistory[0].resolve({vitalDeleted:1,vitalSampleDeleted:1,glucoseSampleDeleted:0,syncLogDeleted:1})
+  await new Promise(setImmediate)
+  assert.equal(calls.list.length,2)
+  calls.list[1].resolve([device])
+  await clearing
+  assert.equal(calls.toasts.at(-1).title,'历史已清除')
+  assert.equal(page.data.detailVisible,true)
+  assert.equal(page.data.boundDevices.length,1)
 })
 test('下拉刷新保持加载直到实际请求完成，失败保留已有设备',async()=>{
   const {page,calls}=setup();const start=page.onShow();calls.list[0].resolve([device]);await start;const refresh=page.onPullDownRefresh();assert.equal(calls.stopped,0);calls.list[1].reject(new Error('网络暂不可用'));await refresh
