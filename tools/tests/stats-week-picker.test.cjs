@@ -32,12 +32,14 @@ function createPage(fetch, wxOverrides = {}) {
         return fetch ? fetch(query, calls.queries.length) : summaryFor(query)
       },
       fetchGlucoseRecords: async (query) => { calls.dayQueries.push(query); return { records: [] } },
-      fetchDayMeals: async () => ({ meals: [] })
+      fetchDayMeals: async () => ({ meals: [] }),
+      fetchVitalTrends: async () => ({ metrics: [], startDate: null, endDate: null })
     },
     '../../utils/constants': { GLUCOSE_NODES },
     '../../utils/stats-week': dates,
     '../../utils/meal-details': require('../../utils/meal-details'),
     '../../utils/glucose-chart': require('../../utils/glucose-chart'),
+    '../../utils/vital-week-charts': require('../../utils/vital-week-charts'),
     '../../utils/display': { applyDisplayToCurrentPage() {}, getTheme: () => ({ brand: '#07c160' }), getDisplaySettings: () => ({}) }
   }
   vm.runInNewContext(source, {

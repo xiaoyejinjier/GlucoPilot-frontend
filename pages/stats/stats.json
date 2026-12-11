@@ -1,5 +1,5 @@
 {
-  "navigationBarTitleText": "统计",
+  "navigationBarTitleText": "数据统计",
   "navigationStyle": "default",
   "usingComponents": { "meal-photo": "/components/meal-photo/meal-photo" }
 }

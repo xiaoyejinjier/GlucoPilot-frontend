@@ -647,7 +647,9 @@ g · 热量	g · Calories
 导出内容预览	Export preview
 导出结果	Export result
 按所选日期生成真实血糖与饮食记录文件	Export your glucose and meal records for the selected dates
+按所选日期生成真实血糖、饮食与体征记录文件	Export your glucose, meal and vital records for the selected dates
 文件包含所选日期内的真实血糖与饮食记录，没有记录时明确显示暂无记录。	Files include your glucose and meal records. Empty periods are marked as having no records.
+文件包含所选日期内的真实血糖、饮食与体征记录，没有记录时明确显示暂无记录。	Files include your glucose, meal and vital records. Empty periods are marked as having no records.
 生成 PDF	Generate PDF
 生成后可下载 PDF 文件，并在历史任务中再次查看。	Download the PDF file when ready, or find it later in export history.
 PDF 文件已就绪，可在下方下载	Your PDF file is ready to download below
@@ -2501,6 +2503,9 @@ SN：	SN:\s
 当日仅汇总值	Summary value only today
 当日仅一条	Only one reading today
 多点趋势	Multi-point trend
+今日采样不足，暂无全日曲线	Not enough samples today for a full-day curve
+全日曲线	Full-day curve
+平均	Average
 标尺 40–120 kg	Scale 40–120 kg
 占全天 24 小时	Of the full 24 hours
 清醒时长	Awake time
@@ -2542,6 +2547,37 @@ AI 生成	AI generated
 风险提示	Warnings
 健康数据快照	Health data snapshot
 摘要由 AI 生成，仅供医生与本人参考，不替代医生评估。	This summary is AI-generated for reference by the doctor and the patient, and does not replace the doctor's assessment.
+趋势视图	Trends
+每日代表值 · 卡面为末日有数日	Daily representative · card shows last day with data
+与上方同一周	Same week as above
+末日来源 · 已同步设备	Last-day source · synced device
+末日睡眠占 24h	Last-day sleep of 24h
+未到	Upcoming
+未测	Missed
+按日明细；周趋势见「趋势视图」	Daily detail; weekly trends are in Trends
+周点 = 当日代表值（非日均值）；与今日页日内曲线不同。	Week points are daily representatives (not daily means); they differ from today intraday charts.
+回顾每日记录，查看血糖与其它体征趋势	Review daily logs and glucose or other vital trends
+末日来源	Last-day source
+本周多设备	multiple devices this week
+查看数据统计和趋势	View stats and trends
+手填体征	Enter vitals
+指标	Metric
+日期	Date
+时间	Time
+选择日期	Select date
+选择时间	Select time
+可选	Optional
+体脂率	Body fat
+睡眠总时长	Total sleep
+深睡	Deep sleep
+浅睡	Light sleep
+清醒	Awake
+如 120	e.g. 120
+如 80	e.g. 80
+如 72	e.g. 72
+如 98	e.g. 98
+如 7.5	e.g. 7.5
+暂无血压、心率、血氧、体重或睡眠数据。可手填，或完成设备云授权后自动同步。	No BP, HR, SpO2, weight, or sleep data yet. Enter manually, or sync after cloud authorization.
 加粗	Bold
 选中文字后点加粗	Select text, then tap Bold
 正文格式和文字合计最多8000字，请适当精简	Text and formatting must fit within 8,000 characters. Please shorten the content.

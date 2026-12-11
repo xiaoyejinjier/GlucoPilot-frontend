@@ -1,7 +1,7 @@
 <wxs module="i18n" src="/utils/i18n.wxs" />
 <view class="page-no-tab" style="{{displayStyle}}">
   <view class="page-intro">
-    <text class="page-intro-text">{{i18n.t("按所选日期生成真实血糖与饮食记录文件", locale)}}</text>
+    <text class="page-intro-text">{{i18n.t("按所选日期生成真实血糖、饮食与体征记录文件", locale)}}</text>
   </view>
 
   <view class="card">
@@ -75,7 +75,7 @@
     <text wx:if="{{!tasks.length && !tasksLoading && !tasksError}}" class="export-task-state">{{i18n.t("暂无导出任务", locale)}}</text>
   </view>
   <view class="card tip-card">
-    <text class="tip-line">{{i18n.t("文件包含所选日期内的真实血糖与饮食记录，没有记录时明确显示暂无记录。", locale)}}</text>
+    <text class="tip-line">{{i18n.t("文件包含所选日期内的真实血糖、饮食与体征记录，没有记录时明确显示暂无记录。", locale)}}</text>
     <text class="tip-line">{{i18n.t("生成后可下载 PDF 文件，并在历史任务中再次查看。", locale)}}</text>
   </view>
 

@@ -13,7 +13,7 @@
       data-view="glucose"
       bindtap="onSwitchView"
      hover-class="ui-pressed" hover-start-time="0" hover-stay-time="90" hover-stop-propagation="{{true}}">
-      <text class="view-nav-text">{{i18n.t("血糖视图", locale)}}</text>
+      <text class="view-nav-text">{{i18n.t("趋势视图", locale)}}</text>
     </view>
   </view>
 
@@ -221,7 +221,10 @@
       </block>
 
       <block wx:if="{{deviceCategoryKey !== 'GLUCOSE'}}">
-        <view wx:if="{{deviceCategoryKey === 'ALL'}}" class="section-title day-section-title day-section-divider">{{i18n.t("其它体征", locale)}}</view>
+        <view wx:if="{{deviceCategoryKey === 'ALL'}}" class="section-title day-section-title day-section-divider">
+          <text>{{i18n.t("其它体征", locale)}}</text>
+          <text class="chart-label">{{i18n.t("按日明细；周趋势见「趋势视图」", locale)}}</text>
+        </view>
         <view class="metric-row day-detail-metrics">
           <view class="metric-box">
             <text class="metric-val">{{i18n.t((vitalLoading || vitalLoadFailed ? '—' : vitalOverview.deviceCount), locale)}}</text>
@@ -261,7 +264,7 @@
 
       <view class="actions-row" style="margin-top: 20rpx;">
         <button class="btn-ghost btn-sm ui-interactive" bindtap="onGoAi" hover-class="ui-pressed" hover-start-time="0" hover-stay-time="90" hover-stop-propagation="{{true}}">{{i18n.t("去记录", locale)}}</button>
-        <button class="btn-primary btn-sm ui-interactive" bindtap="onSwitchToGlucose" hover-class="ui-pressed" hover-start-time="0" hover-stay-time="90" hover-stop-propagation="{{true}}">{{i18n.t("血糖趋势", locale)}}</button>
+        <button class="btn-primary btn-sm ui-interactive" bindtap="onSwitchToGlucose" hover-class="ui-pressed" hover-start-time="0" hover-stay-time="90" hover-stop-propagation="{{true}}">{{i18n.t("趋势视图", locale)}}</button>
       </view>
   </view>
 
@@ -297,14 +300,11 @@
     <view class="card vital-week-card">
       <view class="section-title">
         <text>{{i18n.t("其它体征一周", locale)}}</text>
-        <text class="chart-label">{{i18n.t("日代表值 · 周一至周日", locale)}}</text>
+        <text class="chart-label">{{i18n.t("每日代表值 · 卡面为末日有数日", locale)}}</text>
       </view>
-      <view class="week-selector ui-interactive" bindtap="onOpenWeekPicker" hover-class="ui-pressed" hover-start-time="0" hover-stay-time="90" hover-stop-propagation="{{true}}">
-        <view class="week-selector-main">
-          <text class="week-selector-title">{{i18n.t((weekRangeText || '选择查看的周'), locale)}}</text>
-          <text class="week-selector-hint">{{i18n.t("与血糖一周共用选周", locale)}}</text>
-        </view>
-        <text class="week-selector-arrow">⌄</text>
+      <view class="week-range-readonly">
+        <text class="week-selector-title">{{i18n.t((weekRangeText || '本周'), locale)}}</text>
+        <text class="week-selector-hint">{{i18n.t("与上方同一周", locale)}}</text>
       </view>
       <view wx:if="{{vitalWeekLoading}}" class="empty-tip">{{i18n.t("正在加载体征…", locale)}}</view>
       <view wx:elif="{{vitalWeekLoadFailed}}" class="empty-tip">
@@ -326,22 +326,23 @@
             <text wx:if="{{item.trendHint}}" class="vital-tile-hint">{{i18n.t((item.trendHint), locale)}}</text>
           </view>
 
-          <view wx:if="{{item.chartType === 'area'}}" class="vital-mini vital-area">
+          <view wx:if="{{item.chartType === 'dayBar'}}" class="vital-mini vital-hr-week">
             <view wx:if="{{item.chart.empty}}" class="vital-chart-empty">{{i18n.t("暂无趋势点", locale)}}</view>
             <block wx:else>
-              <view class="vital-area-body">
-                <view class="vital-area-yaxis">
-                  <text wx:for="{{item.chart.yTicks}}" wx:for-item="tick" wx:key="top" class="vital-area-ytick" style="top: {{tick.top}}%;">{{tick.label}}</text>
+              <view class="vital-hr-week-body">
+                <view class="vital-hr-week-yaxis">
+                  <text wx:for="{{item.chart.yTicks}}" wx:for-item="tick" wx:key="top" class="vital-hr-week-ytick" style="top: {{tick.top}}%;">{{tick.label}}</text>
                 </view>
-                <view class="vital-area-plot">
-                  <view wx:for="{{item.chart.grid}}" wx:for-item="line" wx:key="top" class="vital-area-grid" style="top: {{line.top}}%;"></view>
-                  <view wx:for="{{item.chart.fills}}" wx:for-item="fill" wx:key="left" class="vital-area-fill" style="left: {{fill.left}}%; height: {{fill.height}}%;"></view>
-                  <view wx:for="{{item.chart.segments}}" wx:for-item="seg" wx:key="left" class="vital-area-segment" style="left: {{seg.left}}%; top: {{seg.top}}%; width: {{seg.width}}%; transform: rotate({{seg.angle}}deg);"></view>
-                  <view wx:for="{{item.chart.points}}" wx:for-item="pt" wx:key="left" class="vital-area-point" style="left: {{pt.left}}%; top: {{pt.top}}%;"></view>
+                <view class="vital-hr-week-plot">
+                  <view wx:for="{{item.chart.columns}}" wx:for-item="col" wx:key="weekday" class="vital-hr-week-col {{col.empty ? (col.future ? 'is-future' : 'is-missed') : ''}}">
+                    <text wx:if="{{!col.empty}}" class="vital-hr-week-num">{{col.valueText}}</text>
+                    <view class="vital-hr-week-bar-wrap">
+                      <view class="vital-hr-week-bar {{col.empty ? (col.future ? 'is-future' : 'is-empty') : ''}}" style="height: {{col.height}}%;"></view>
+                    </view>
+                    <text class="vital-hr-week-label">{{col.weekday}}</text>
+                    <text wx:if="{{col.stateLabel}}" class="vital-slot-state">{{i18n.t((col.stateLabel), locale)}}</text>
+                  </view>
                 </view>
-              </view>
-              <view class="vital-area-xaxis">
-                <text wx:for="{{item.chart.points}}" wx:for-item="pt" wx:key="left" wx:if="{{pt.showLabel}}" class="vital-area-xtick" style="left: {{pt.left}}%;">{{pt.label}}</text>
               </view>
             </block>
           </view>
@@ -356,18 +357,22 @@
                 </view>
               </view>
               <view class="vital-dual-plot">
-                <view wx:for="{{item.chart.groups}}" wx:for-item="group" wx:key="label" class="vital-dual-group">
+                <view wx:for="{{item.chart.groups}}" wx:for-item="group" wx:key="label" class="vital-dual-group {{group.empty ? (group.future ? 'is-future' : 'is-missed') : ''}}">
                   <view class="vital-dual-bars">
-                    <view class="vital-dual-col">
-                      <text class="vital-dual-num">{{group.sysText}}</text>
-                      <view class="vital-dual-bar is-sys" style="height: {{group.sysHeight}}%;"></view>
+                    <view wx:if="{{!group.empty}}" class="vital-dual-pair">
+                      <text class="vital-dual-num">{{group.sysText}}<text wx:if="{{group.hasDia}}">/{{group.diaText}}</text></text>
+                      <view class="vital-dual-pair-bars">
+                        <view class="vital-dual-bar is-sys" style="height: {{group.sysHeight}}%;"></view>
+                        <view wx:if="{{group.hasDia}}" class="vital-dual-bar is-dia" style="height: {{group.diaHeight}}%;"></view>
+                      </view>
                     </view>
-                    <view wx:if="{{group.hasDia}}" class="vital-dual-col">
-                      <text class="vital-dual-num">{{group.diaText}}</text>
-                      <view class="vital-dual-bar is-dia" style="height: {{group.diaHeight}}%;"></view>
+                    <view wx:if="{{group.empty}}" class="vital-dual-col vital-dual-empty-slot">
+                      <view class="vital-dual-bar is-empty" style="height: 8%;"></view>
                     </view>
                   </view>
                   <text class="vital-dual-time">{{group.label}}</text>
+                  <text wx:if="{{group.future}}" class="vital-slot-state">{{i18n.t("未到", locale)}}</text>
+                  <text wx:elif="{{group.missed}}" class="vital-slot-state">{{i18n.t("未测", locale)}}</text>
                 </view>
               </view>
             </block>
@@ -388,8 +393,9 @@
               </view>
               <view class="vital-day-bars">
                 <view wx:for="{{item.chart.dayBars}}" wx:for-item="bar" wx:key="weekday" class="vital-day-bar-col">
-                  <view class="vital-day-bar {{bar.empty ? 'is-empty' : ''}}" style="height: {{bar.empty ? 8 : bar.height}}%;"></view>
+                  <view class="vital-day-bar {{bar.future ? 'is-future' : (bar.empty ? 'is-empty' : '')}}" style="height: {{bar.empty ? 8 : bar.height}}%;"></view>
                   <text class="vital-day-bar-label">{{bar.weekday}}</text>
+                  <text wx:if="{{bar.stateLabel}}" class="vital-slot-state">{{i18n.t((bar.stateLabel), locale)}}</text>
                 </view>
               </view>
             </block>
@@ -400,11 +406,17 @@
             <block wx:else>
               <view class="vital-bullet-track">
                 <view class="vital-bullet-range"></view>
-                <view wx:for="{{item.chart.dayMarks}}" wx:for-item="mark" wx:key="weekday" wx:if="{{!mark.empty}}" class="vital-bullet-day" style="left: {{mark.left}}%;"></view>
                 <view class="vital-bullet-marker" style="left: {{item.chart.markerLeft}}%;"></view>
                 <view wx:for="{{item.chart.ticks}}" wx:for-item="tick" wx:key="label" class="vital-bullet-tick" style="left: {{tick.left}}%;">
                   <view class="vital-bullet-tick-line"></view>
                   <text class="vital-bullet-tick-label">{{tick.label}}</text>
+                </view>
+              </view>
+              <view class="vital-day-bars vital-bullet-days">
+                <view wx:for="{{item.chart.dayMarks}}" wx:for-item="mark" wx:key="weekday" class="vital-day-bar-col">
+                  <view class="vital-day-bar {{mark.future ? 'is-future' : (mark.empty ? 'is-empty' : 'is-weight')}}" style="height: {{mark.empty ? 8 : 56}}%;"></view>
+                  <text class="vital-day-bar-label">{{mark.weekday}}</text>
+                  <text wx:if="{{mark.stateLabel}}" class="vital-slot-state">{{i18n.t((mark.stateLabel), locale)}}</text>
                 </view>
               </view>
               <text class="vital-bullet-caption">{{i18n.t((item.chart.sideHint || item.chart.rangeText), locale)}}</text>
@@ -422,20 +434,22 @@
                   </view>
                 </view>
                 <view class="vital-side-copy">
-                  <text class="vital-side-title">{{i18n.t("周均睡眠占 24h", locale)}}</text>
+                  <text class="vital-side-title">{{i18n.t("末日睡眠占 24h", locale)}}</text>
                   <text class="vital-side-line">{{i18n.t((item.chart.sideHint), locale)}}</text>
                   <text class="vital-side-line">{{item.chart.percentText}}</text>
                 </view>
               </view>
               <view class="vital-day-bars">
                 <view wx:for="{{item.chart.dayBars}}" wx:for-item="bar" wx:key="weekday" class="vital-day-bar-col">
-                  <view class="vital-day-bar is-sleep {{bar.empty ? 'is-empty' : ''}}" style="height: {{bar.empty ? 8 : bar.height}}%;"></view>
+                  <view class="vital-day-bar is-sleep {{bar.future ? 'is-future' : (bar.empty ? 'is-empty' : '')}}" style="height: {{bar.empty ? 8 : bar.height}}%;"></view>
                   <text class="vital-day-bar-label">{{bar.weekday}}</text>
+                  <text wx:if="{{bar.stateLabel}}" class="vital-slot-state">{{i18n.t((bar.stateLabel), locale)}}</text>
                 </view>
               </view>
             </block>
           </view>
         </view>
+        <text class="vital-week-footnote">{{i18n.t("周点 = 当日代表值（非日均值）；与今日页日内曲线不同。", locale)}}</text>
       </view>
     </view>
 
