@@ -17,6 +17,7 @@ function createPage(options = {}) {
     set: (_, method, value) => { calls.canvas.push({ method: 'style', args: [method, value] }); return true } })
   const canvas = { getContext: () => ctx }
   const dependencies = {
+    '../../utils/vital-manual': require('../../utils/vital-manual'),
     '../../utils/locales/en': require('../../utils/locales/en'),
     '../../utils/vital-stat-charts': require('../../utils/vital-stat-charts'),
     '../../utils/constants': { GLUCOSE_NODES, getGlucoseStatus }, '../../utils/glucose-chart': chart,
