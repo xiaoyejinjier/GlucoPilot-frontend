@@ -15,10 +15,6 @@
     </view>
   </view>
 
-  <view class="card tip-card">
-    <text class="tip-line">{{i18n.t("换绑手机号需短信验证码（开发环境见后端日志）；换绑邮箱需邮箱验证码（需配置 SMTP）。", locale)}}</text>
-  </view>
-
   <!-- 注销入口固定在页面最下方，点击进入独立说明页 -->
   <view class="card menu-list cancel-entry">
     <view class="menu-item" bindtap="onOpenCancel">

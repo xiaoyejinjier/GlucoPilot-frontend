@@ -4,6 +4,7 @@
   "usingComponents": {
     "article-photo": "/components/article-photo/article-photo",
     "article-video": "/components/article-video/article-video",
-    "article-visibility": "/components/article-visibility/article-visibility"
+    "article-visibility": "/components/article-visibility/article-visibility",
+    "article-editor": "/components/article-editor/article-editor"
   }
 }

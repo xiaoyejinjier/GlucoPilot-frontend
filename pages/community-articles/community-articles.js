@@ -15,7 +15,7 @@ Page({
     const version = this._communityVersion, run = this._run = (this._run || 0) + 1, pageNum = reset ? 1 : this.data.pageNum + 1
     this.setData({ loading:true, error:'' })
     try { const result = await (this.data.mode==='drafts'?api.fetchDrafts({pageNum,pageSize:15}):api.fetchMyArticles({ pageNum, pageSize:15 })); if (!social.active(this,version) || run !== this._run) return
-      const rows = result.records.map(article => ({ ...article, visibilityLabel:this.visibilityText(article.visibility), title:article.title || '未命名草稿',summary:this.data.mode==='drafts'?article.body:article.summary,tags:article.tags || [],statusInfo:this.data.mode==='drafts'?{label:'草稿',tone:'muted',hint:'仅自己可见，继续编辑后可发布。'}:publication.state(article.state), timeLabel:social.timeLabel(article.updatedAt || article.createdAt) }))
+      const rows = result.records.map(article => ({ ...article, visibilityLabel:this.visibilityText(article.visibility), title:article.title || '未命名草稿',summary:this.data.mode==='drafts'?article.body:article.summary,tags:article.tags || [],reviewHint:publication.reviewHint(article),statusInfo:this.data.mode==='drafts'?{label:'草稿',tone:'muted',hint:'仅自己可见，继续编辑后可发布。'}:publication.state(article.state), timeLabel:social.timeLabel(article.updatedAt || article.createdAt) }))
       this.setData({ articles:reset ? rows : [...this.data.articles,...rows], totalCount:result.total!=null&&Number.isFinite(Number(result.total))?Number(result.total):'', pageNum, hasMore:pageNum < Number(result.pages) })
     } catch (error) { if (social.active(this,version,error) && run === this._run) { this.setData({ error:error.message || '文章加载失败' }); if (error.code === 40100) social.failure(this,error,version) } }
     finally { if (social.active(this,version) && run === this._run) this.setData({ loading:false }) }
@@ -42,11 +42,6 @@ Page({
     }}})
   },
   async onDeleteDraft(e) { if(this.data.mode!=='drafts'||!social.active(this)||this.data.retrying)return;const item=this.data.articles.find(row=>row.id===String(e.currentTarget.dataset.id));if(!item)return;const version=this._communityVersion;const result=await new Promise(resolve=>wx.showModal({title:'删除草稿',content:'删除后无法恢复，确认删除这份草稿吗？',success:resolve,fail:()=>resolve({confirm:false})}));if(!result.confirm||!social.active(this,version))return;this.setData({retrying:item.id});try{await api.deleteDraft(item.id,item.revision);if(social.active(this,version))await this.load(true)}catch(error){social.failure(this,error,version)}finally{if(social.active(this,version))this.setData({retrying:''})} },
-  onOpen(e) { const item = this.data.articles.find(article => article.id === String(e.currentTarget.dataset.id)); if (item && item.state === 'PUBLISHED') wx.navigateTo({ url:`/pages/news-detail/news-detail?id=${item.id}` }) },
-  async onRetryAi(e) { const id = String(e.currentTarget.dataset.id); if (this.data.retrying || !social.active(this)) return
-    const version = this._communityVersion; this.setData({ retrying:id })
-    try { await api.retryArticleAi(id); if (social.active(this,version)) { wx.showToast({ title:'已重新提交初审', icon:'none' }); await this.load(true) } }
-    catch (error) { social.failure(this,error,version) }
-    finally { if (social.active(this,version)) this.setData({ retrying:'' }) }
-  }
+  onOpen(e) { const item = this.data.articles.find(article => article.id === String(e.currentTarget.dataset.id)); if (item && item.state === 'PUBLISHED') wx.navigateTo({ url:`/pages/news-detail/news-detail?id=${item.id}` }) }
+
 })

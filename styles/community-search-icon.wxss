@@ -1,0 +1,34 @@
+/* 社区搜索入口共用放大镜，略微上移以对齐输入文字的视觉中心。 */
+.community-search-icon {
+  position: relative;
+  display: block;
+  flex: none;
+  width: 28rpx;
+  height: 28rpx;
+  color: var(--brand);
+  transform: translateY(-2rpx);
+}
+
+.community-search-icon::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 22rpx;
+  height: 22rpx;
+  box-sizing: border-box;
+  border: 2rpx solid currentColor;
+  border-radius: 50%;
+}
+
+.community-search-icon::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 3rpx;
+  width: 11rpx;
+  height: 2rpx;
+  border-radius: 2rpx;
+  background: currentColor;
+  transform: rotate(45deg);
+}

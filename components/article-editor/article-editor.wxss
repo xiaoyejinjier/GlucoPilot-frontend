@@ -1,0 +1,8 @@
+.article-editor { color: var(--ink-soft); }
+.article-editor-toolbar { display: flex; align-items: center; gap: 18rpx; margin-bottom: 20rpx; flex-wrap: wrap; }
+.article-bold { display: flex; align-items: center; gap: 10rpx; padding: 12rpx 20rpx; border: 1rpx solid var(--line); border-radius: 14rpx; color: var(--ink-soft); font-size: var(--fs-small); }
+.article-bold.is-active { background: var(--brand-soft); border-color: var(--brand-line); color: var(--brand-dark); }
+.article-bold-icon { font-family: serif; font-weight: 800; font-size: 30rpx; line-height: 1; }
+.article-editor-hint { color: var(--hint); font-size: var(--fs-tiny); line-height: 1.5; }
+.article-editor-input { width: 100%; min-height: 400rpx; font-size: var(--fs-body); line-height: 1.9; }
+.article-editor-count { display: block; margin-top: 18rpx; color: var(--hint); font-size: var(--fs-tiny); text-align: right; }

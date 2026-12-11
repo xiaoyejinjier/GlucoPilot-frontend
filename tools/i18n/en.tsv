@@ -499,7 +499,6 @@ AI 控糖助手	AI glucose assistant
 支持相册或拍照 · 每张不超过5MB	Choose or take photos · Up to 5 MB each
 添加视频	Add video
 移除视频	Remove video
-文字、图片或视频都可以分享；有图片或视频时正文可不填	Share text, photos or video. Text is optional when media is attached.
 从相册或拍摄添加视频	Choose or record a video
 支持 MP4 · 60秒以内 · 不超过20MB	MP4 · Up to 60 seconds · Up to 20 MB
 给文章加上标签	Add tags
@@ -2543,3 +2542,12 @@ AI 生成	AI generated
 风险提示	Warnings
 健康数据快照	Health data snapshot
 摘要由 AI 生成，仅供医生与本人参考，不替代医生评估。	This summary is AI-generated for reference by the doctor and the patient, and does not replace the doctor's assessment.
+加粗	Bold
+选中文字后点加粗	Select text, then tap Bold
+正文格式和文字合计最多8000字，请适当精简	Text and formatting must fit within 8,000 characters. Please shorten the content.
+正文配图（选填）	Photos (optional)
+视频（选填）	Video (optional)
+正文必填，图片和视频按需添加	Post text is required. Photos and video are optional.
+管理员终审中	Under administrator review
+文章正在进行 AI 初审，请耐心等待，无需重复提交。	Your post is under AI review. Please wait; there is no need to resubmit.
+文章已进入管理员终审，审核通过后按可见范围展示。	Your post is under administrator review. Once approved, it will be shown to the selected audience.

@@ -5,6 +5,7 @@ const tagHistory = require('../../utils/article-tags')
 const tagImages = require('../../utils/tag-images')
 const customTagCode = require('../../utils/custom-tag-code')
 const { applyDisplayToCurrentPage } = require('../../utils/display')
+const { getToken } = require('../../utils/request')
 
 function isUser(tag){return tag && (tag.type==='USER' || String(tag.code||'').startsWith('custom_'))}
 function rowKey(tag){return tag.code ? `c:${tag.code}` : `n:${String(tag.name).toLowerCase()}`}
@@ -24,11 +25,13 @@ Page({
     const slots = Math.max(0, Math.min(3, Number(options.slots) || 3))
     this._seedSelected = new Set()
     this.setData({ mode, slots })
+    const token = getToken()
     try {
       const channel = typeof this.getOpenerEventChannel === 'function' && this.getOpenerEventChannel()
       if (channel && typeof channel.on === 'function') {
         channel.on('seed', seed => {
-          if (!social.active(this)) return
+          // 父页可能在本页onShow之前发送初始选择，按账号和销毁状态判断即可。
+          if (this._disposed || !token || token !== getToken()) return
           const codes = Array.isArray(seed && seed.tagCodes) ? seed.tagCodes : []
           const names = Array.isArray(seed && seed.customTags) ? seed.customTags : (Array.isArray(seed && seed.selected) ? seed.selected : [])
           this._seedSelected = new Set([
@@ -46,7 +49,7 @@ Page({
     social.begin(this); applyDisplayToCurrentPage(); this.load()
   },
   onHide() { social.end(this) },
-  onUnload() { this.onHide() },
+  onUnload() { this._disposed = true; this.onHide() },
   async onPullDownRefresh() { try { await this.load() } finally { wx.stopPullDownRefresh() } },
   channel() {
     try { return typeof this.getOpenerEventChannel === 'function' ? this.getOpenerEventChannel() : null } catch (_) { return null }
