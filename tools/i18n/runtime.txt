@@ -51,6 +51,12 @@ function t(value, locale) {
   if (match) return 'Logged ' + match[1];
   match = pattern('^今日\\s*(\\d+)\\s*条$').exec(key);
   if (match) return match[1] + ' today';
+  match = pattern('^今日\\s*(\\d+)\\s*次$').exec(key);
+  if (match) return match[1] + ' reading' + (match[1] === '1' ? '' : 's') + ' today';
+  match = pattern('^今日\\s*(\\d+)\\s*点$').exec(key);
+  if (match) return match[1] + ' point' + (match[1] === '1' ? '' : 's') + ' today';
+  match = pattern('^最新\\s*(.*)$').exec(key);
+  if (match) return 'Latest ' + match[1];
   match = pattern('^正在录音…\\s*(.*)$').exec(key);
   if (match) return 'Recording… ' + match[1];
   match = pattern('^建议吃\\s*(.*)$').exec(key);

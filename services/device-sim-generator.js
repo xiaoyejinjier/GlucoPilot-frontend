@@ -306,6 +306,50 @@ function glucoseValueForNode(nodeCode, profile) {
  * @param {Date} [now]
  * @param {object} [personState] 同设备跨天状态；缺省则临时生成单日画像
  */
+/**
+ * 在已过时刻内按约 90–120 分钟生成多条 HR（静息基线 + 小幅波动，午后略高）。
+ */
+function buildHrSamplesForDay(day, current, person, stamp) {
+  const samples = []
+  const stepMinutes = randInt(90, 120)
+  let minuteOfDay = 6 * 60 + randInt(0, 25)
+  let index = 0
+  while (minuteOfDay < 23 * 60) {
+    const hour = Math.floor(minuteOfDay / 60)
+    const minute = minuteOfDay % 60
+    const slot = slotDateOnYmd(day, hour, minute, 0)
+    if (slot.getTime() > current.getTime()) break
+    const afternoonBoost = hour >= 13 && hour <= 17 ? randInt(2, 8) : 0
+    const eveningDip = hour >= 21 ? randInt(-4, 0) : 0
+    samples.push({
+      hour,
+      minute,
+      row: {
+        metricType: 'HR',
+        externalId: `sim-vital-hr-${day}-${stamp}-${index}`,
+        hrBpm: clampNumber(person.hrBase + randInt(-6, 8) + afternoonBoost + eveningDip, 52, 110)
+      }
+    })
+    index += 1
+    minuteOfDay += stepMinutes + randInt(-10, 15)
+  }
+  if (!samples.length) {
+    const fallback = slotDateOnYmd(day, 8, 25, 0)
+    if (fallback.getTime() <= current.getTime()) {
+      samples.push({
+        hour: 8,
+        minute: 25,
+        row: {
+          metricType: 'HR',
+          externalId: `sim-vital-hr-${day}-${stamp}-0`,
+          hrBpm: clampNumber(person.hrBase + randInt(-6, 10), 52, 95)
+        }
+      })
+    }
+  }
+  return samples
+}
+
 function buildVitalsRandom(ymd, now, personState) {
   const current = now || new Date()
   const day = ymd || todayYmd(current)
@@ -320,26 +364,29 @@ function buildVitalsRandom(ymd, now, personState) {
   const weightKg = roundTo(state.weightKg, 1)
   const bodyFatPct = roundTo(state.bodyFatPct, 1)
   const bmi = roundTo(weightKg / (person.heightM * person.heightM), 1)
+  const bpEvening = {
+    hour: 20,
+    minute: 10,
+    row: {
+      metricType: 'BP',
+      externalId: `sim-vital-bp-${day}-${stamp}-pm`,
+      systolic: clampNumber(state.systolic + randInt(-4, 4), person.systolicBase - 10, person.systolicBase + 10),
+      diastolic: clampNumber(state.diastolic + randInt(-3, 3), person.diastolicBase - 8, person.diastolicBase + 8)
+    }
+  }
   const candidates = [
     {
       hour: 8,
       minute: 0,
       row: {
         metricType: 'BP',
-        externalId: `sim-vital-bp-${day}-${stamp}`,
+        externalId: `sim-vital-bp-${day}-${stamp}-am`,
         systolic: state.systolic,
         diastolic: state.diastolic
       }
     },
-    {
-      hour: 8,
-      minute: 25,
-      row: {
-        metricType: 'HR',
-        externalId: `sim-vital-hr-${day}-${stamp}`,
-        hrBpm: clampNumber(person.hrBase + randInt(-6, 10), 52, 95)
-      }
-    },
+    bpEvening,
+    ...buildHrSamplesForDay(day, current, person, stamp),
     {
       hour: 8,
       minute: 45,
@@ -377,7 +424,7 @@ function buildVitalsRandom(ymd, now, personState) {
   return candidates
     .filter((item) => slotDateOnYmd(day, item.hour, item.minute, 0).getTime() <= current.getTime())
     .map((item) => {
-      const minute = Math.min(59, item.minute + randInt(0, 12))
+      const minute = Math.min(59, item.minute + randInt(0, 8))
       return Object.assign({}, item.row, {
         recordedAt: pastLocalDateTime(day, item.hour, minute, current)
       })
@@ -441,7 +488,8 @@ function buildHuaweiRandomForDay(dayDate, now, personState) {
     .map(Number)
     .filter((measureTime) => elapsedGlucoseNodesOnDay(dayDate, current).includes(HUAWEI_MEASURE_TO_NODE[measureTime]))
   const pool = eligibleMeasures.length ? eligibleMeasures : isSameLocalDay(dayDate, current) ? [1] : []
-  if (!pool.length) return { samplePoints: [], vitals: [] }
+  const vitals = buildVitalsRandom(ymd, current, state)
+  if (!pool.length) return { samplePoints: [], vitals }
   const count = Math.min(pool.length, randInt(1, Math.min(isSameLocalDay(dayDate, current) ? 3 : 5, pool.length)))
   const times = shuffle(pool).slice(0, count).sort((a, b) => a - b)
   return {
@@ -459,7 +507,7 @@ function buildHuaweiRandomForDay(dayDate, now, personState) {
         ]
       }
     }),
-    vitals: buildVitalsRandom(ymd, current, state)
+    vitals
   }
 }
 
@@ -537,7 +585,8 @@ function buildHealthConnectRandomForDay(dayDate, now, personState) {
     elapsedGlucoseNodesOnDay(dayDate, current).includes(HC_MEAL_TO_NODE[mealType])
   )
   const pool = eligible.length ? eligible : isSameLocalDay(dayDate, current) ? ['BEFORE_BREAKFAST'] : []
-  if (!pool.length) return { records: [], vitals: [] }
+  const vitals = buildVitalsRandom(ymd, current, state)
+  if (!pool.length) return { records: [], vitals }
   const count = Math.min(pool.length, randInt(1, Math.min(isSameLocalDay(dayDate, current) ? 3 : 5, pool.length)))
   const meals = shuffle(pool).slice(0, count)
   return {
@@ -552,7 +601,7 @@ function buildHealthConnectRandomForDay(dayDate, now, personState) {
         mealType
       }
     }),
-    vitals: buildVitalsRandom(ymd, current, state)
+    vitals
   }
 }
 
@@ -579,7 +628,8 @@ function buildAppleHealthRandomForDay(dayDate, now, personState) {
     .map(Number)
     .filter((mealTime) => elapsedGlucoseNodesOnDay(dayDate, current).includes(HUAWEI_MEASURE_TO_NODE[mealTime]))
   const pool = eligible.length ? eligible : isSameLocalDay(dayDate, current) ? [1] : []
-  if (!pool.length) return { samples: [], vitals: [] }
+  const vitals = buildVitalsRandom(ymd, current, state)
+  if (!pool.length) return { samples: [], vitals }
   const count = Math.min(pool.length, randInt(1, Math.min(isSameLocalDay(dayDate, current) ? 3 : 5, pool.length)))
   const mealCodes = shuffle(pool).slice(0, count).sort((a, b) => a - b)
   return {
@@ -597,7 +647,7 @@ function buildAppleHealthRandomForDay(dayDate, now, personState) {
         }
       }
     }),
-    vitals: buildVitalsRandom(ymd, current, state)
+    vitals
   }
 }
 

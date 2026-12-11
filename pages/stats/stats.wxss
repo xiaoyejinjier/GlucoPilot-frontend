@@ -622,7 +622,10 @@
   display: flex;
   flex-direction: column;
 }
-.vital-tile-bullet { grid-column: 1 / -1; }
+.vital-tile-area,
+.vital-tile-dayBar,
+.vital-tile-bullet,
+.vital-tile-dualBar { grid-column: 1 / -1; }
 .vital-tile-head {
   display: flex;
   align-items: baseline;
@@ -744,8 +747,23 @@
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  gap: 6rpx;
   min-height: 0;
+}
+.vital-dual-pair {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4rpx;
+}
+.vital-dual-pair-bars {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 4rpx;
 }
 .vital-dual-col {
   height: 100%;
@@ -755,9 +773,14 @@
   justify-content: flex-end;
   gap: 4rpx;
 }
-.vital-dual-num { color: #59636e; font-size: 16rpx; line-height: 1; }
+.vital-dual-num {
+  color: #59636e;
+  font-size: 16rpx;
+  line-height: 1;
+  white-space: nowrap;
+}
 .vital-dual-bar {
-  width: 14rpx;
+  width: 12rpx;
   min-height: 8rpx;
   border-radius: 6rpx 6rpx 2rpx 2rpx;
 }
@@ -807,6 +830,79 @@
 .vital-side-status.is-ok { color: #2770cf; }
 .vital-side-status.is-warn { color: #fa9d3b; }
 .vital-side-status.is-danger { color: #fa5151; }
+.vital-hr-week { min-height: 0; }
+.vital-hr-week-body {
+  display: flex;
+  gap: 8rpx;
+  height: 168rpx;
+}
+.vital-hr-week-yaxis {
+  position: relative;
+  width: 36rpx;
+  flex-shrink: 0;
+}
+.vital-hr-week-ytick {
+  position: absolute;
+  right: 0;
+  transform: translateY(-50%);
+  color: #818b98;
+  font-size: 16rpx;
+  line-height: 1;
+}
+.vital-hr-week-plot {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: stretch;
+  gap: 6rpx;
+}
+.vital-hr-week-col {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4rpx;
+}
+.vital-hr-week-col.is-future,
+.vital-hr-week-col.is-missed { opacity: 0.72; }
+.vital-hr-week-num {
+  color: #59636e;
+  font-size: 16rpx;
+  line-height: 1;
+  white-space: nowrap;
+}
+.vital-hr-week-bar-wrap {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.vital-hr-week-bar {
+  width: 100%;
+  max-width: 22rpx;
+  min-height: 8rpx;
+  border-radius: 8rpx 8rpx 2rpx 2rpx;
+  background: #2770cf;
+}
+.vital-hr-week-bar.is-empty {
+  background: #d8dee4;
+  opacity: 0.75;
+}
+.vital-hr-week-bar.is-future {
+  background: transparent;
+  border: 1rpx dashed #c5ced6;
+  box-sizing: border-box;
+  opacity: 0.9;
+}
+.vital-hr-week-label {
+  color: #818b98;
+  font-size: 16rpx;
+  line-height: 1;
+}
 .vital-day-bars {
   display: flex;
   align-items: flex-end;
@@ -832,8 +928,36 @@
   background: #2770cf;
 }
 .vital-day-bar.is-sleep { background: #8375c6; }
+.vital-day-bar.is-weight { background: #3d8b6e; }
 .vital-day-bar.is-empty { background: #d8dee4; opacity: 0.7; }
+.vital-day-bar.is-future {
+  background: transparent;
+  border: 1rpx dashed #c5ced6;
+  opacity: 0.85;
+  box-sizing: border-box;
+}
 .vital-day-bar-label { color: #818b98; font-size: 16rpx; line-height: 1; }
+.vital-slot-state { color: #a0a8b0; font-size: 14rpx; line-height: 1; }
+.vital-area-xtick.is-future,
+.vital-area-xtick.is-missed { color: #a0a8b0; }
+.vital-dual-group.is-future,
+.vital-dual-group.is-missed { opacity: 0.72; }
+.vital-dual-bar.is-empty { background: #d8dee4; width: 12rpx; }
+.vital-dual-empty-slot { width: 100%; align-items: center; }
+.week-range-readonly {
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+  margin: 8rpx 0 12rpx;
+}
+.vital-week-footnote {
+  display: block;
+  margin-top: 16rpx;
+  color: #818b98;
+  font-size: 20rpx;
+  line-height: 1.5;
+}
+.vital-bullet-days { height: 64rpx; }
 .vital-bullet { justify-content: center; gap: 8rpx; }
 .vital-bullet-track {
   position: relative;

@@ -7,9 +7,16 @@ const {
   fetchGlucoseDeviceDay,
   fetchMyDevices,
   fetchVitalsSummary,
-  fetchVitalTrends
+  fetchVitalTrends,
+  createVital
 } = require('../../services/api')
 const { buildVitalStatCards } = require('../../utils/vital-stat-charts')
+const {
+  METRIC_OPTIONS: VITAL_MANUAL_METRICS,
+  nowLocalParts,
+  buildCreateVitalBody,
+  newClientRequestId
+} = require('../../utils/vital-manual')
 
 const VITAL_METRIC_LABELS = {
   BP: '血压',
@@ -148,7 +155,26 @@ Page({
     devicePickerMode: 'glucose',
     devicePickerOptions: [],
     devicePickerSelectedId: '',
-    devicePickerFocusId: ''
+    devicePickerFocusId: '',
+    vitalManualVisible: false,
+    vitalManualBusy: false,
+    vitalManualMetrics: VITAL_MANUAL_METRICS,
+    vitalManualMetricIndex: 0,
+    vitalManualMetricType: 'BP',
+    vitalManualDate: '',
+    vitalManualTime: '',
+    vitalManualSystolic: '',
+    vitalManualDiastolic: '',
+    vitalManualHr: '',
+    vitalManualSpo2: '',
+    vitalManualWeight: '',
+    vitalManualBmi: '',
+    vitalManualBodyFat: '',
+    vitalManualSleepHours: '',
+    vitalManualSleepDeep: '',
+    vitalManualSleepRem: '',
+    vitalManualSleepLight: '',
+    vitalManualSleepAwake: ''
   },
 
   onShow() {
@@ -697,6 +723,110 @@ Page({
 
   onRetryVitals() {
     return this.loadVitalSummary(true)
+  },
+
+  openVitalManual() {
+    if (!getToken()) {
+      wx.showToast({ title: '请先登录', icon: 'none' })
+      return
+    }
+    const parts = nowLocalParts(new Date())
+    const index = Math.max(0, VITAL_MANUAL_METRICS.findIndex((item) => item.value === this.data.vitalManualMetricType))
+    this.setData({
+      vitalManualVisible: true,
+      vitalManualBusy: false,
+      vitalManualMetricIndex: index < 0 ? 0 : index,
+      vitalManualMetricType: (VITAL_MANUAL_METRICS[index < 0 ? 0 : index] || {}).value || 'BP',
+      vitalManualDate: parts.date,
+      vitalManualTime: parts.time,
+      vitalManualSystolic: '',
+      vitalManualDiastolic: '',
+      vitalManualHr: '',
+      vitalManualSpo2: '',
+      vitalManualWeight: '',
+      vitalManualBmi: '',
+      vitalManualBodyFat: '',
+      vitalManualSleepHours: '',
+      vitalManualSleepDeep: '',
+      vitalManualSleepRem: '',
+      vitalManualSleepLight: '',
+      vitalManualSleepAwake: ''
+    })
+  },
+
+  closeVitalManual() {
+    if (this.data.vitalManualBusy) return
+    this.setData({ vitalManualVisible: false })
+  },
+
+  onVitalManualMetricChange(e) {
+    const index = Number(e.detail.value)
+    const item = VITAL_MANUAL_METRICS[index]
+    if (!item) return
+    this.setData({
+      vitalManualMetricIndex: index,
+      vitalManualMetricType: item.value
+    })
+  },
+
+  onVitalManualDateChange(e) {
+    this.setData({ vitalManualDate: e.detail.value || '' })
+  },
+
+  onVitalManualTimeChange(e) {
+    this.setData({ vitalManualTime: e.detail.value || '' })
+  },
+
+  onVitalManualFieldInput(e) {
+    const field = e.currentTarget.dataset.field
+    if (!field) return
+    this.setData({ [field]: e.detail.value })
+  },
+
+  submitVitalManual() {
+    if (this.data.vitalManualBusy) return
+    const clientRequestId = newClientRequestId()
+    const built = buildCreateVitalBody({
+      metricType: this.data.vitalManualMetricType,
+      date: this.data.vitalManualDate,
+      time: this.data.vitalManualTime,
+      systolic: this.data.vitalManualSystolic,
+      diastolic: this.data.vitalManualDiastolic,
+      hrBpm: this.data.vitalManualHr,
+      spo2Pct: this.data.vitalManualSpo2,
+      weightKg: this.data.vitalManualWeight,
+      bmi: this.data.vitalManualBmi,
+      bodyFatPct: this.data.vitalManualBodyFat,
+      sleepHours: this.data.vitalManualSleepHours,
+      sleepDeepMin: this.data.vitalManualSleepDeep,
+      sleepRemMin: this.data.vitalManualSleepRem,
+      sleepLightMin: this.data.vitalManualSleepLight,
+      sleepAwakeMin: this.data.vitalManualSleepAwake,
+      clientRequestId
+    })
+    if (!built.ok) {
+      wx.showToast({ title: built.message, icon: 'none' })
+      return
+    }
+    this.setData({ vitalManualBusy: true })
+    createVital(built.body, { idempotencyKey: clientRequestId })
+      .then(() => {
+        this.setData({
+          vitalManualVisible: false,
+          vitalManualBusy: false,
+          // 手填无设备归属，回到主源汇览才能看到刚写入的主源。
+          vitalSelectedDeviceId: ''
+        })
+        wx.showToast({ title: '已保存', icon: 'success' })
+        return this.loadVitalSummary(true)
+      })
+      .catch((error) => {
+        this.setData({ vitalManualBusy: false })
+        wx.showToast({
+          title: (error && error.message) || '保存失败，请重试',
+          icon: 'none'
+        })
+      })
   },
 
   loadVitalSummary(force) {

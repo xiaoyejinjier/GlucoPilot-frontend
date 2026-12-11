@@ -243,7 +243,16 @@ Page({
   loadVitalWeek(startDate, endDate, requestVersion) {
     const version = requestVersion || this._summaryRequestVersion || 0
     this.setData({ vitalWeekLoading: true, vitalWeekLoadFailed: false })
-    return settled(fetchVitalTrends({ startDate, endDate })).then((result) => {
+    // 后端拒未来 endDate：查询上界 clamp 到今天；展示仍用完整自然周（后段标未到）
+    const today = this.formatLocalDateKey(new Date())
+    const queryEnd = endDate > today ? today : endDate
+    // 周体征与血糖共用「全部设备」时不过滤；选中设备时只看该设备主源。
+    const deviceId = this.data.glucoseSelectedDeviceId || undefined
+    return settled(fetchVitalTrends({
+      startDate,
+      endDate: queryEnd,
+      ...(deviceId ? { deviceId } : {})
+    })).then((result) => {
       if (version !== this._summaryRequestVersion) return
       if (result.error) {
         this.setData({
@@ -255,14 +264,19 @@ Page({
         return
       }
       const payload = result.value || {}
-      const from = payload.startDate || startDate
-      const to = payload.endDate || endDate
       this.setData({
-        vitalWeekCards: buildVitalWeekCards(from, to, payload.metrics || []),
+        vitalWeekCards: buildVitalWeekCards(startDate, endDate, payload.metrics || [], today),
         vitalWeekLoading: false,
         vitalWeekLoadFailed: false
       })
     })
+  },
+
+  formatLocalDateKey(date) {
+    const y = date.getFullYear()
+    const m = date.getMonth() + 1
+    const d = date.getDate()
+    return `${y}-${m < 10 ? '0' : ''}${m}-${d < 10 ? '0' : ''}${d}`
   },
 
   onRetryVitalWeek() {

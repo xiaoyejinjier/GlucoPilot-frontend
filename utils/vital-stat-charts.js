@@ -27,6 +27,14 @@ const CHART_TYPES = {
 }
 
 const AREA_ASPECT = 2.4
+/** 今日心率：足量才画全日曲线，否则走摘要态。 */
+const HR_CURVE_MIN_POINTS = 6
+const HR_CURVE_MIN_SPAN_MS = 4 * 60 * 60 * 1000
+const HR_SCALE_MIN = 40
+const HR_SCALE_MAX = 140
+/** 今日血压双柱用临床刻度，避免微小波动占满高度。 */
+const BP_SCALE_MIN = 70
+const BP_SCALE_MAX = 180
 
 function toNumber(value) {
   if (value == null || value === '') return null
@@ -74,17 +82,6 @@ function formatDisplay(metricType, value, secondaryValue) {
   return String(Math.round(value))
 }
 
-function resolveScale(values, padRatio) {
-  const list = (values || []).filter((v) => v != null && Number.isFinite(v))
-  if (!list.length) return { min: 0, max: 1, span: 1 }
-  const low = Math.min(...list)
-  const high = Math.max(...list)
-  const pad = Math.max((high - low) * (padRatio == null ? 0.15 : padRatio), Math.abs(high) * 0.05, 1)
-  const min = Math.max(0, Math.floor((low - pad) * 10) / 10)
-  const max = Math.ceil((high + pad) * 10) / 10
-  return { min, max, span: Math.max(max - min, 1) }
-}
-
 function normalizePoints(points) {
   return (points || [])
     .map((point) => ({
@@ -95,26 +92,96 @@ function normalizePoints(points) {
     .filter((point) => point.value != null)
 }
 
-function buildAreaChart(points) {
-  let series = normalizePoints(points)
-  if (series.length > 12) series = series.slice(-12)
-  if (!series.length) {
-    return { kind: 'area', empty: true, yTicks: [], grid: [], segments: [], fills: [], points: [] }
+function parseRecordedMs(value) {
+  const text = String(value || '').replace('T', ' ').trim()
+  const match = /^(\d{4})-(\d{2})-(\d{2})[ ](\d{2}):(\d{2})(?::(\d{2}))?/.exec(text)
+  if (!match) return null
+  return new Date(
+    Number(match[1]),
+    Number(match[2]) - 1,
+    Number(match[3]),
+    Number(match[4]),
+    Number(match[5]),
+    Number(match[6] || 0)
+  ).getTime()
+}
+
+function minutesOfDay(value) {
+  const text = String(value || '').replace('T', ' ').trim()
+  const match = /(\d{2}):(\d{2})/.exec(text)
+  if (!match) return null
+  return Number(match[1]) * 60 + Number(match[2])
+}
+
+function seriesSpanMs(series) {
+  const times = series.map((point) => parseRecordedMs(point.recordedAt)).filter((t) => t != null)
+  if (times.length < 2) return 0
+  return Math.max(...times) - Math.min(...times)
+}
+
+function canDrawHrCurve(series) {
+  return series.length >= HR_CURVE_MIN_POINTS && seriesSpanMs(series) >= HR_CURVE_MIN_SPAN_MS
+}
+
+function resolveHrScale(values) {
+  const list = (values || []).filter((v) => v != null && Number.isFinite(v))
+  let min = HR_SCALE_MIN
+  let max = HR_SCALE_MAX
+  if (list.length) {
+    const low = Math.min(...list)
+    const high = Math.max(...list)
+    if (low < min) min = Math.floor(low - 5)
+    if (high > max) max = Math.ceil(high + 5)
   }
-  const { min, max, span } = resolveScale(series.map((p) => p.value))
-  const count = series.length
-  const stepX = count > 1 ? 100 / (count - 1) : 0
-  const labelStep = Math.max(1, Math.ceil(count / 4))
-  const plotted = series.map((point, index) => {
-    const left = count > 1 ? index * stepX : 50
+  return { min, max, span: Math.max(max - min, 1) }
+}
+
+function buildHrSparseChart(series) {
+  const values = series.map((point) => point.value)
+  const max = Math.max(...values)
+  const min = Math.min(...values)
+  const avg = values.reduce((sum, v) => sum + v, 0) / values.length
+  return {
+    kind: 'area',
+    sparse: true,
+    empty: false,
+    yTicks: [],
+    grid: [],
+    segments: [],
+    fills: [],
+    points: [],
+    stats: {
+      maxText: String(Math.round(max)),
+      minText: String(Math.round(min)),
+      avgText: String(Math.round(avg))
+    },
+    hint: '今日采样不足，暂无全日曲线'
+  }
+}
+
+function buildHrDayCurveChart(series) {
+  const { min, span } = resolveHrScale(series.map((p) => p.value))
+  const dayMinutes = 24 * 60
+  const withTime = series
+    .map((point) => ({
+      ...point,
+      minute: minutesOfDay(point.recordedAt)
+    }))
+    .filter((point) => point.minute != null)
+    .sort((a, b) => a.minute - b.minute)
+  if (!withTime.length) return buildHrSparseChart(series)
+
+  const labelStep = Math.max(1, Math.ceil(withTime.length / 4))
+  const plotted = withTime.map((point, index) => {
+    const left = (point.minute / dayMinutes) * 100
     const top = 100 - ((point.value - min) / span) * 100
     return {
-      left: round(left, 2),
-      top: round(top, 2),
-      height: round(100 - top, 2),
+      left: round(clamp(left, 0, 100), 2),
+      top: round(clamp(top, 0, 100), 2),
+      height: round(clamp(100 - top, 0, 100), 2),
       label: formatTimeLabel(point.recordedAt),
       valueText: String(Math.round(point.value)),
-      showLabel: index % labelStep === 0 || index === count - 1
+      showLabel: index % labelStep === 0 || index === withTime.length - 1
     }
   })
   const segments = []
@@ -124,6 +191,7 @@ function buildAreaChart(points) {
     const dx = ((b.left - a.left) / 100) * AREA_ASPECT
     const dy = (b.top - a.top) / 100
     const length = Math.sqrt(dx * dx + dy * dy)
+    if (length < 0.001) continue
     const angle = Math.atan2(dy, dx) * (180 / Math.PI)
     segments.push({
       left: a.left,
@@ -141,6 +209,7 @@ function buildAreaChart(points) {
   }
   return {
     kind: 'area',
+    sparse: false,
     empty: false,
     yTicks,
     grid: yTicks.map((tick) => ({ top: tick.top })),
@@ -150,38 +219,54 @@ function buildAreaChart(points) {
   }
 }
 
+/** 今日心率面积图：足量走 0–24h 时轴，否则摘要态。 */
+function buildAreaChart(points) {
+  let series = normalizePoints(points)
+  if (series.length > 48) series = series.slice(-48)
+  if (!series.length) {
+    return {
+      kind: 'area',
+      sparse: false,
+      empty: true,
+      yTicks: [],
+      grid: [],
+      segments: [],
+      fills: [],
+      points: []
+    }
+  }
+  if (!canDrawHrCurve(series)) return buildHrSparseChart(series)
+  return buildHrDayCurveChart(series)
+}
+
+/** 今日血压：仅最新一次 sys/dia，临床刻度 70–180。 */
 function buildDualBarChart(points, fallback) {
   let series = normalizePoints(points)
   if (!series.length && fallback && fallback.value != null) {
     series = [{ recordedAt: '', value: fallback.value, secondaryValue: fallback.secondaryValue }]
   }
-  if (series.length > 3) series = series.slice(-3)
   if (!series.length) {
-    return { kind: 'dualBar', empty: true, groups: [], maxLabel: '', legend: [] }
+    return { kind: 'dualBar', empty: true, groups: [], maxLabel: '', legend: [], readingCount: 0 }
   }
-  const values = series.flatMap((point) => (
-    point.secondaryValue != null ? [point.value, point.secondaryValue] : [point.value]
-  ))
-  const { min, max, span } = resolveScale(values, 0.1)
-  const groups = series.map((point) => {
-    const sysHeight = clamp(((point.value - min) / span) * 100, 8, 100)
-    const diaValue = point.secondaryValue
-    const diaHeight = diaValue == null ? 0 : clamp(((diaValue - min) / span) * 100, 8, 100)
-    return {
-      label: formatTimeLabel(point.recordedAt) || '此刻',
-      sysHeight: round(sysHeight, 1),
-      diaHeight: round(diaHeight, 1),
-      sysText: String(Math.round(point.value)),
-      diaText: diaValue == null ? '—' : String(Math.round(diaValue)),
-      hasDia: diaValue != null
-    }
-  })
+  const latest = series[series.length - 1]
+  const span = Math.max(BP_SCALE_MAX - BP_SCALE_MIN, 1)
+  const sysHeight = clamp(((latest.value - BP_SCALE_MIN) / span) * 100, 8, 100)
+  const diaValue = latest.secondaryValue
+  const diaHeight = diaValue == null ? 0 : clamp(((diaValue - BP_SCALE_MIN) / span) * 100, 8, 100)
   return {
     kind: 'dualBar',
     empty: false,
-    groups,
-    maxLabel: String(round(max, 0)),
-    minLabel: String(round(min, 0)),
+    readingCount: series.length,
+    groups: [{
+      label: formatTimeLabel(latest.recordedAt) || '最新',
+      sysHeight: round(sysHeight, 1),
+      diaHeight: round(diaHeight, 1),
+      sysText: String(Math.round(latest.value)),
+      diaText: diaValue == null ? '—' : String(Math.round(diaValue)),
+      hasDia: diaValue != null
+    }],
+    maxLabel: String(BP_SCALE_MAX),
+    minLabel: String(BP_SCALE_MIN),
     legend: [
       { key: 'sys', label: '收缩压', tone: 'sys' },
       { key: 'dia', label: '舒张压', tone: 'dia' }
@@ -225,17 +310,30 @@ function statusColor(status) {
   return '#2770cf'
 }
 
-function buildBulletChart(value) {
-  const scaleMin = 40
-  const scaleMax = 120
+function buildBulletChart(value, options) {
+  const scaleMin = options && options.scaleMin != null ? Number(options.scaleMin) : 40
+  const scaleMax = options && options.scaleMax != null ? Number(options.scaleMax) : 120
+  const span = Math.max(scaleMax - scaleMin, 0.1)
   if (value == null) {
-    return { kind: 'bullet', empty: true, markerLeft: 0, ticks: [], valueText: '--' }
+    return {
+      kind: 'bullet',
+      empty: true,
+      markerLeft: 0,
+      ticks: [],
+      valueText: '--',
+      rangeText: `标尺 ${round(scaleMin, 1)}–${round(scaleMax, 1)} kg`
+    }
   }
-  const left = clamp(((value - scaleMin) / (scaleMax - scaleMin)) * 100, 0, 100)
-  const ticks = [40, 60, 80, 100, 120].map((tick) => ({
-    label: String(tick),
-    left: round(((tick - scaleMin) / (scaleMax - scaleMin)) * 100, 1)
-  }))
+  const left = clamp(((value - scaleMin) / span) * 100, 0, 100)
+  const tickCount = 4
+  const ticks = []
+  for (let i = 0; i <= tickCount; i += 1) {
+    const tick = scaleMin + (span * i) / tickCount
+    ticks.push({
+      label: String(round(tick, Math.abs(tick - Math.round(tick)) < 1e-6 ? 0 : 1)),
+      left: round(((tick - scaleMin) / span) * 100, 1)
+    })
+  }
   return {
     kind: 'bullet',
     empty: false,
@@ -243,7 +341,7 @@ function buildBulletChart(value) {
     ticks,
     valueText: String(round(value, 1)),
     unit: 'kg',
-    rangeText: '标尺 40–120 kg'
+    rangeText: `标尺 ${round(scaleMin, 1)}–${round(scaleMax, 1)} kg`
   }
 }
 
@@ -304,7 +402,9 @@ function buildVitalStatCards(summaryMetrics, trendMetrics) {
 
     const chartType = CHART_TYPES[metricType]
     let chart = null
-    if (chartType === 'area') chart = buildAreaChart(points.length ? points : (value != null ? [{ recordedAt: '', value }] : []))
+    if (chartType === 'area') {
+      chart = buildAreaChart(points.length ? points : (value != null ? [{ recordedAt: '', value }] : []))
+    }
     if (chartType === 'dualBar') chart = buildDualBarChart(points, { value, secondaryValue })
     if (chartType === 'gauge') chart = buildGaugeChart(value)
     if (chartType === 'bullet') chart = buildBulletChart(value)
@@ -312,9 +412,26 @@ function buildVitalStatCards(summaryMetrics, trendMetrics) {
 
     const unit = (summary && summary.unit) || (trend && trend.unit) || METRIC_UNITS[metricType] || ''
     let trendHint = ''
-    if (!points.length && value != null) trendHint = '当日仅汇总值'
-    else if (points.length === 1) trendHint = '当日仅一条'
-    else if (points.length > 1) trendHint = '多点趋势'
+    if (metricType === 'HR') {
+      if (chart && chart.sparse) trendHint = chart.hint
+      else if (!points.length && value != null) trendHint = '当日仅汇总值'
+      else if (points.length > 1) trendHint = `今日 ${points.length} 点 · 全日曲线`
+      else trendHint = '今日采样不足，暂无全日曲线'
+    } else if (metricType === 'BP') {
+      const count = chart && chart.readingCount ? chart.readingCount : (points.length || (value != null ? 1 : 0))
+      const latestLabel = points.length
+        ? formatTimeLabel(points[points.length - 1].recordedAt)
+        : ''
+      if (count > 1 && latestLabel) trendHint = `今日 ${count} 次 · 最新 ${latestLabel}`
+      else if (count === 1 && latestLabel) trendHint = `最新 ${latestLabel}`
+      else if (!points.length && value != null) trendHint = '当日仅汇总值'
+    } else if (!points.length && value != null) {
+      trendHint = '当日仅汇总值'
+    } else if (points.length === 1) {
+      trendHint = '当日仅一条'
+    } else if (points.length > 1) {
+      trendHint = '多点趋势'
+    }
 
     cards.push({
       metricType,
@@ -338,6 +455,8 @@ module.exports = {
   METRIC_LABELS,
   METRIC_UNITS,
   CHART_TYPES,
+  HR_CURVE_MIN_POINTS,
+  HR_CURVE_MIN_SPAN_MS,
   buildVitalStatCards,
   buildAreaChart,
   buildDualBarChart,
@@ -345,5 +464,6 @@ module.exports = {
   buildBulletChart,
   buildPieChart,
   parseSummaryValue,
-  formatDisplay
+  formatDisplay,
+  canDrawHrCurve
 }

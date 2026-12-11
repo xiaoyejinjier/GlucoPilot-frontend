@@ -580,7 +580,8 @@ function syncDeviceGlucose(opts) {
     payload: opts.payload
   }
   if (opts.deviceSn) body.deviceSn = opts.deviceSn
-  return post('/device/glucose-sync', body, { auth: true })
+  // 近一周/月含多日血糖+体征，体量较大，放宽超时避免半截失败。
+  return post('/device/glucose-sync', body, { auth: true, timeout: opts.timeout || 60000 })
 }
 
 /**
@@ -635,6 +636,19 @@ function fetchVitalsSummary(date, deviceId) {
     devices: Array.isArray(data && data.devices) ? data.devices : [],
     metrics: Array.isArray(data && data.metrics) ? data.metrics : []
   }))
+}
+
+/**
+ * 本人手填非血糖体征。
+ * @param {object} body metricType/recordedAt 及对应指标字段
+ * @param {{idempotencyKey?:string}} [options]
+ */
+function createVital(body, options = {}) {
+  const header = {}
+  if (options.idempotencyKey) {
+    header['X-Idempotency-Key'] = String(options.idempotencyKey)
+  }
+  return post('/vitals', body, { auth: true, header }).then((data) => data || null)
 }
 
 /**
@@ -995,6 +1009,7 @@ module.exports = {
   revokeDeviceCloudAuth,
   pullDeviceCloud,
   fetchVitalsSummary,
+  createVital,
   fetchVitalTrends,
   fetchVitalsDay,
   createSimDeviceAndSync,
