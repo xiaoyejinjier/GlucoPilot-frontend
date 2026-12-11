@@ -11,12 +11,7 @@
         class="avatar-img"
       ><avatar-image src="{{avatarPreview || form.avatarUrl}}" text="{{form.avatarText || '用'}}"></avatar-image></view>
       <view wx:else class="avatar">{{i18n.t((form.avatarText), locale)}}</view>
-      <text class="avatar-tip">{{i18n.t((uploadingAvatar ? '正在上传头像…' : '点击更换头像'), locale)}}</text>
     </view>
-    <view wx:if="{{avatarPreview || form.avatarUrl}}" class="avatar-actions">
-      <text class="avatar-clear ui-interactive" catchtap="onClearAvatar" hover-class="ui-pressed" hover-start-time="0" hover-stay-time="90" hover-stop-propagation="{{true}}">{{i18n.t("恢复默认头像", locale)}}</text>
-    </view>
-
     <view class="form-item">
       <text class="label">{{i18n.t("昵称", locale)}}</text>
       <input class="input" value="{{form.nickname}}" bindinput="onField" data-key="nickname" maxlength="12" />

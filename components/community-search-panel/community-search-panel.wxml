@@ -3,7 +3,7 @@
   <view class="search-bar">
     <text wx:if="{{showClose}}" class="search-back ui-interactive" bindtap="onClose" hover-class="ui-pressed">←</text>
     <view class="search-field">
-      <text class="search-icon">⌕</text>
+      <view class="community-search-icon" aria-hidden="{{true}}"></view>
       <input
         class="search-input"
         focus="{{inputFocus}}"

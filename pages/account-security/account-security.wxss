@@ -1,9 +1,3 @@
-.tip-card .tip-line {
-  font-size: var(--fs-small);
-  color: var(--muted);
-  line-height: 1.5;
-}
-
 /* 换绑手机号浮层，样式与登录页保持一致 */
 .phone-mask {
   position: fixed;

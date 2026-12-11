@@ -12,6 +12,8 @@ Page({
   onShow() {
     if (!getApp().checkLogin()) return
     if (this._communityToken && this._communityToken !== require('../../utils/request').getToken()) {
+      this._pendingPickedTags = null
+      this._tagPickRun = (this._tagPickRun || 0) + 1
       this._tagOptions=[];this._tagsReady=false;this._disabledTagNames=[];this._attempt = this._saveAttempt = this._draftPublishAttempt = null; this._loaded = false; this._savedSnapshot = null; this._savedHadContent = false; this._uploadRun = (this._uploadRun || 0) + 1; this.setData({ title:'', body:'', tagCodes:[], selectedTags:[], customTags:[], customTagInput:'', tagCount:0, submitted:null, images:[], videos:[], recentTags:[], uploading:false,draftSaved:false,visibility:'PUBLIC',viewerIds:[],visibilityLabel:'公开',visibilityOpen:false })
     }
     this._leaving = false; this._leavePrompt = false
@@ -20,7 +22,7 @@ Page({
     const version=this._communityVersion
     this.syncEditorState(); this.loadTagOptions().then(()=>{if(social.active(this,version)&&(this._id||this._draftId)&&!this._loaded)this.load()})
   },
-  onHide() { this.setData({visibilityOpen:false});social.end(this) }, onUnload() { this._disposed = true; this._leaving = true; this._uploadRun = (this._uploadRun || 0) + 1; social.end(this) },
+  onHide() { this.setData({visibilityOpen:false});social.end(this) }, onUnload() { this._disposed = true; this._pendingPickedTags = null; this._leaving = true; this._uploadRun = (this._uploadRun || 0) + 1; social.end(this) },
   editorSnapshot() {
     const content=this.draftContent()
     return JSON.stringify({...content,tagCodes:[...content.tagCodes].sort(),customTags:[...content.customTags].sort(),customTagInput:this.data.customTagInput.trim()})
@@ -87,32 +89,51 @@ Page({
       mine.filter(t=>t.enabled!==0 && !hidden.has(String(t.name).toLowerCase())).forEach(t=>{if(String(t.code).startsWith('custom_')||t.type==='USER')choices.set(t.code,t)})
       this._tagOptions=Array.from(choices.values());this._tagsReady=true
       tagHistory.remember(mine.filter(t=>t.enabled!==0 && !hidden.has(String(t.name).toLowerCase())).map(t=>t.name))
-      this.setData({tagsLoading:false,tagsError:''});this.setTags(this.data.tagCodes)
+      this.setData({tagsLoading:false,tagsError:''})
+      if (!this.applyPendingPickedTags()) this.setTags(this.data.tagCodes)
     }catch(error){if(social.active(this,version)&&run===this._tagsRun){this._tagsReady=false;this._tagOptions=[];this.setData({tags:[],otherTags:[],selectedOtherTags:[],tagsLoading:false,tagsError:'标签加载失败，点击重试'})}}
   },
   loadRecentTags(){return this.loadTagOptions()},
   onRecentTag(e) {this.onCustomTagInput({detail:{value:e.currentTarget.dataset.name}});this.onAddCustomTag()},
+  /** 标签页是编辑子流程，暂时关闭离页拦截，保留正文及原选择。 */
   onOpenMyTags() {
-    if (this.data.posting || this.data.uploading || this.data.loading || this.data.loadError) return
+    if (!social.active(this) || this.data.posting || this.data.uploading || this.data.loading || this.data.loadError) return
     if (this.data.tagsLoading || !this._tagsReady) return wx.showToast({ title:'请先加载标签后再选择', icon:'none' })
-    wx.navigateTo({
+    const token = getToken()
+    const run = this._tagPickRun = (this._tagPickRun || 0) + 1
+    const seed = { tagCodes:[...this.data.tagCodes], customTags:[...this.data.customTags], slots:3 }
+    this._pendingPickedTags = null
+    this.navigateWithoutGuard(() => wx.navigateTo({
       url: '/pages/community-tags/community-tags?mode=pick&slots=3',
       events: {
         confirmTags: payload => {
-          if (!social.active(this)) return
-          this.applyPickedTags(payload)
+          // 确认先于父页onShow发生；隐藏期间只暂存，同账号返回后再按最新目录校验。
+          if (this._disposed || run !== this._tagPickRun || !social.sameAccount(this, token)) return
+          this._pendingPickedTags = { token, payload }
+          this.applyPendingPickedTags()
         }
       },
       success: res => {
+        if (this._disposed || run !== this._tagPickRun || !social.sameAccount(this, token)) return
         try {
-          res.eventChannel.emit('seed', {
-            tagCodes: this.data.tagCodes,
-            customTags: this.data.customTags,
-            slots: 3
-          })
+          res.eventChannel.emit('seed', seed)
         } catch (_) { /* opener channel optional */ }
+      },
+      fail: () => {
+        if (!this._disposed && run === this._tagPickRun && social.sameAccount(this, token)) {
+          this.restoreAfterNavigationFailure()
+        }
       }
-    })
+    }))
+  },
+  /** 目录刷新成功后消费一次选择；失败重试保留暂存，旧账号或已卸载页面不回填。 */
+  applyPendingPickedTags() {
+    const pending = this._pendingPickedTags
+    if (!pending || !social.active(this) || !this._tagsReady || this.data.tagsLoading) return false
+    this._pendingPickedTags = null
+    if (this._disposed || !social.sameAccount(this, pending.token)) return false
+    this.applyPickedTags(pending.payload)
+    return true
   },
   applyPickedTags(payload) {
     const codes = Array.isArray(payload && payload.tagCodes)
@@ -242,7 +263,7 @@ Page({
     if(this.data.tagsLoading||!this._tagsReady){wx.showToast({title:'请先加载标签后再选择',icon:'none'});return false}
     if (!social.active(this) || this.data.posting || this.data.uploading || this.data.loading || this.data.loadError || this.data.submitted) return
     if (this.data.customTagInput.trim()) { this.onAddCustomTag(); if (this.data.customTagInput.trim()) return }
-    const issue = publication.validate(this.data.title,this.data.body,this.data.tagCodes,this.data.customTags,this.data.images.length+this.data.videos.length)
+    const issue = publication.validate(this.data.title,this.data.body,this.data.tagCodes,this.data.customTags)
     if (issue) return wx.showToast({ title:issue, icon:'none' })
     const draft = { visibility:this.data.visibility,viewerIds:[...(this.data.viewerIds||[])].sort(),title:this.data.title.trim(), body:this.data.body.trim(), tagCodes:this.data.tagCodes, customTags:this.data.customTags, videoMediaIds:this.data.videos.map(video=>video.mediaId),imageMediaIds:this.data.images.map(image => image.mediaId), ...(this._id ? { revision:this.data.revision } : {}) }
     const fingerprint = JSON.stringify(draft)

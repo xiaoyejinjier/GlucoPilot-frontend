@@ -49,7 +49,7 @@ function rewriteContentHtml(html) {
   )
 }
 
-/** 官方资讯正文为 HTML；社区投稿为纯文本。仅 HTML 才走 rich-text。 */
+/** 官方资讯和受控加粗正文使用 HTML；旧社区纯文本继续按原文显示。 */
 function looksLikeHtml(text) {
   return /<\/?[a-z][\s\S]*>/i.test(String(text || ''))
 }
@@ -272,7 +272,6 @@ function recordArticleView(id) { return post(`/community/articles/${encodeURICom
 function fetchCommunityArticle(id) { return get(`/community/articles/${encodeURIComponent(id)}`, null, { auth: true }) }
 function submitCommunityArticle(payload) { return post('/community/articles', payload, { auth: true, timeout: 15000 }) }
 function editCommunityArticle(id, payload) { return put(`/community/articles/${encodeURIComponent(id)}`, payload, { auth: true, timeout: 15000 }) }
-function retryArticleAi(id) { return post(`/community/articles/${encodeURIComponent(id)}/retry-ai`, null, { auth: true }) }
 function reportCommunityContent(payload) { return post('/community/reports', payload, { auth: true }) }
 
 function fetchFoodCategories() {
@@ -955,7 +954,7 @@ module.exports = {
   fetchDrafts, fetchDraft, createDraft, updateDraft, deleteDraft, publishDraft,
   createExportTask, fetchExportTasks, generateExportTask, deleteExportTask,
   recordRecommendationExposures, fetchMyCommunityTags, fetchProfileArticles, fetchCommunityTags, fetchCommunityArticles, fetchHotArticles, fetchMyArticles, fetchCommunityArticle,
-  submitCommunityArticle, editCommunityArticle, retryArticleAi, reportCommunityContent,
+  submitCommunityArticle, editCommunityArticle, reportCommunityContent,
   fetchCommunityProfile, setCommunityFollowing, fetchCommunityList, fetchMyReports, fetchReportFeedback, readReportFeedback,
   fetchNewsComments, fetchCommentContext, fetchCommentReplies, addNewsComment, deleteNewsComment, fetchMyComments,
   fetchDirectMessages, sendDirectMessage, readDirectMessages, fetchUnreadMessages,

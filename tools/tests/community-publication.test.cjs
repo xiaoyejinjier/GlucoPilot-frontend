@@ -113,6 +113,7 @@ function page(name, overrides={}, options={}) {
   const listeners={}
   const instance={...definition,data:JSON.parse(JSON.stringify(definition.data)),selectComponent:()=>({show:text=>state.feedback.push(text)}),setData(values){Object.assign(this.data,values)},getOpenerEventChannel:()=>({emit:(name,value)=>{state.emitted.push({name,value});(listeners[name]||[]).forEach(fn=>fn(value))},on:(name,handler)=>{(listeners[name]=listeners[name]||[]).push(handler)}})}
   if(instance.onLoad) instance.onLoad(options)
+  if(options.beforeShow) options.beforeShow(instance,listeners,state)
   instance.onShow()
   return {page:instance,state,api,wx,listeners}
 }
@@ -170,7 +171,7 @@ test('发文限制标签数量，校验通过后提交审核而不宣称公开�
   p.setData({title:'分享我的一餐',body:'今天认真记录了一餐的搭配，也想听听大家日常记录的经验。'})
   for(const code of ['diet','type1','daily','exercise']) p.onTag({currentTarget:{dataset:{code}}})
   assert.equal(p.data.tagCodes.length,3)
-  await p.onSubmit();assert.equal(p.data.submitted.state,'AI_PENDING');assert.match(p.data.statusInfo.label,/等待/)
+  await p.onSubmit();assert.equal(p.data.submitted.state,'AI_PENDING');assert.equal(p.data.statusInfo.label,'AI 初审中')
   assert.equal(state.calls.filter(c=>c.key==='submitCommunityArticle').length,1)
   p.onUnload()
 })
@@ -231,12 +232,30 @@ test('社区快速切换话题后，迟到的列表响应不会覆盖当前话�
 
 test('我的文章切换账号时立即清除旧记录，审核状态文案不混淆通过与待审',async()=>{
   const {page:p,state}=page('community-articles',{fetchMyArticles:async()=>({records:[{id:'1',title:'旧账号文章',state:'PENDING_ADMIN',tags:[]},{id:'2',title:'已发布文章',state:'PUBLISHED',tags:[]}],total:2,pages:1})})
-  await flush();assert.match(p.data.articles[0].statusInfo.label,/待管理员/);assert.equal(p.data.totalCount,2)
+  await flush();assert.equal(p.data.articles[0].statusInfo.label,'管理员终审中');assert.equal(p.data.totalCount,2)
   p.onArticleCard({currentTarget:{dataset:{id:'1'}}});assert.match(state.navs[0].url,/community-compose.*id=1$/)
   p.onArticleCard({currentTarget:{dataset:{id:'2'}}});assert.match(state.navs[1].url,/news-detail.*id=2$/)
   p.setData({retrying:'1'});p.onArticleCard({currentTarget:{dataset:{id:'1'}}});assert.equal(state.navs.length,2)
   p.onHide();state.token='two';p.onShow();assert.equal(p.data.articles.length,0);assert.equal(p.data.totalCount,'');p.onUnload()
-  assert.equal(publication.state('PUBLISHED').label,'已发布');assert.equal(publication.state('AI_ERROR').tone,'warning')
+  assert.equal(publication.state('PUBLISHED').label,'已发布');assert.equal(publication.state('AI_ERROR').tone,'waiting')
+})
+
+test('初审未通过或异常只展示初审进度，管理员接手后显示终审进度，不泄露旧失败说明',async()=>{
+ let records=['AI_PENDING','AI_REVIEWING','AI_ERROR','AI_REJECTED'].map((status,index)=>({id:String(index+1),state:status,title:'投稿',aiReason:'服务异常，请重新初审',reviewNote:'旧版驳回原因'}))
+ const {page:p}=page('community-articles',{fetchMyArticles:async()=>({records,pages:1,total:records.length})});await flush()
+ for(const row of p.data.articles){
+  assert.equal(row.statusInfo.label,'AI 初审中');assert.equal(row.statusInfo.tone,'waiting');assert.equal(row.statusInfo.step,1)
+  assert.doesNotMatch(row.reviewHint,/异常|重新初审|驳回|失败|旧版/)
+ }
+ records=[{id:'1',state:'PENDING_ADMIN',title:'投稿',aiReason:'旧的AI异常',reviewNote:'旧的处理意见'}];await p.load(true)
+ assert.equal(p.data.articles[0].statusInfo.label,'管理员终审中');assert.equal(p.data.articles[0].statusInfo.step,2)
+ assert.doesNotMatch(p.data.articles[0].reviewHint,/旧的/)
+ records=[{id:'1',state:'REJECTED',title:'投稿',reviewNote:'请补充来源后重新提交'}];await p.load(true)
+ assert.equal(p.data.articles[0].reviewHint,'请补充来源后重新提交')
+ assert.equal(p.onRetryAi,undefined)
+ const template=fs.readFileSync(path.join(root,'pages/community-articles/community-articles.wxml'),'utf8')
+ assert.doesNotMatch(template,/onRetryAi|重新初审|item\.aiReason/)
+ p.onUnload()
 })
 
 test('添加过的标签重新进入可点选，但不默认选中或串账号',async()=>{
@@ -246,16 +265,35 @@ test('添加过的标签重新进入可点选，但不默认选中或串账号',
  p.onRecentTag({currentTarget:{dataset:{name:'我的早餐'}}});assert.equal(p.data.customTags[0],'我的早餐')
  p.onHide();state.token='two';p.onShow();await flush();assert.equal(p.data.recentTags.length,0);assert.equal(p.data.customTags.length,0);p.onUnload()
 })
-test('视频上传使用专用类型，只有媒体也能投稿并保存到草稿',async()=>{
+test('视频上传使用专用类型，空正文可暂存草稿但必须补齐后才能发布',async()=>{
  const {page:p,state,wx}=page('community-compose');await flush()
  wx.chooseMedia=o=>{assert.equal(o.mediaType[0],'video');o.success({tempFiles:[{tempFilePath:'clip.mp4',size:1024,duration:10}]})}
  await p.onAddVideo();assert.equal(state.calls.find(c=>c.key==='uploadMediaFile').args[0],8)
  p.setData({title:'我的控糖视频',body:''});p.setTags(['daily']);await p.onSaveDraft()
  assert.equal(state.calls.find(c=>c.key==='createDraft').args[0].videoMediaIds[0],'101')
+ await p.onSubmit();assert.equal(p.data.submitted,null);assert.equal(state.calls.some(call=>call.key==='publishDraft'),false)
+ p.onBody({detail:{value:'今天录制了自己的饮食与运动日常，希望和大家分享坚持记录的经验。'}})
  await p.onSubmit();assert.equal(p.data.submitted.state,'AI_PENDING');p.onUnload()
- assert.equal(publication.validate('图片分享','',['diet'],[],1),'')
+ assert.match(publication.validate('图片分享','',['diet'],[],1),/至少20字/)
  assert.match(publication.validate('文字分享','',['diet'],[],0),/至少20字/)
 })
+test('图片和视频不替代正文，纯文字文章无需附件也可发布',async()=>{
+ const {page:p,state}=page('community-compose');await flush()
+ p.setData({title:'正文必须填写的文章'});p.setTags(['daily'])
+ for(const [images,videos] of [[[],[]],[[{mediaId:'1'}],[]],[[],[{mediaId:'2'}]],[[{mediaId:'1'}],[{mediaId:'2'}]]]){
+  p.setData({images,videos})
+  for(const body of ['', '  \n ', '还没有二十个字', '<div data-gp-format="bold-v1"><p><strong>字</strong></p></div>']){
+   p.onBody({detail:{value:body}});await p.onSubmit()
+   assert.equal(state.calls.filter(call=>call.key==='submitCommunityArticle').length,0)
+   assert.match(state.toasts.at(-1).title,/至少20字/)
+  }
+ }
+ p.setData({images:[],videos:[]});p.onBody({detail:{value:'字'.repeat(20)}});await p.onSubmit()
+ const sent=state.calls.find(call=>call.key==='submitCommunityArticle').args[0]
+ assert.equal(sent.body,'字'.repeat(20));assert.equal(sent.imageMediaIds.length,0);assert.equal(sent.videoMediaIds.length,0)
+ p.onUnload()
+})
+
 test('超长或过大视频在上传前拦截，失败不伪造附件',async()=>{
  const {page:p,state,wx}=page('community-compose');await flush()
  wx.chooseMedia=o=>o.success({tempFiles:[{tempFilePath:'clip.mp4',size:1024,duration:61}]});await p.onAddVideo()
@@ -392,10 +430,86 @@ test('已选同名重复标签刷新后切到保留的标签编号，移出常�
   feed.page.onUnload()
 })
 
+test('标签页确认发生在编辑页隐藏期间，返回后按新目录回填并提交，保留正文',async()=>{
+  const tags=[{code:'diet',name:'饮食控糖',type:'OFFICIAL'}]
+  let reload
+  const editor=page('community-compose',{fetchCommunityTags:()=>reload?reload.promise:Promise.resolve(tags)})
+  const {page:p,state}=editor;await flush()
+  p.onTitle({detail:{value:'认真记录饮食的经验'}})
+  p.onBody({detail:{value:'今天记录了自己的饮食搭配和餐后情况，希望继续坚持健康管理。'}})
+  p.onOpenMyTags()
+  if(p._guardCloseMode==='navigate'){p.onGuardBeforeLeave();p.onGuardAfterLeave()}
+  const opened=state.navs.at(-1);assert.match(opened.url,/mode=pick/)
+  p.onHide()
+  opened.events.confirmTags({tagCodes:['topic_new'],customTags:['搭配记录'],names:['新增分类','搭配记录']})
+  reload=deferred();p.onShow()
+  assert.equal(p.data.tagsLoading,true)
+  await p.onSubmit();assert.equal(state.calls.some(call=>call.key==='submitCommunityArticle'),false)
+  reload.resolve([...tags,{code:'topic_new',name:'新增分类',type:'OFFICIAL'}]);await flush()
+  assert.deepEqual(Array.from(p.data.tagCodes),['topic_new'])
+  assert.deepEqual(Array.from(p.data.customTags),['搭配记录'])
+  assert.equal(p.data.tagCount,2);assert.equal(p.data.selectedTags[0].name,'新增分类')
+  assert.equal(p.data.title,'认真记录饮食的经验')
+  assert.equal(p.data.body,'今天记录了自己的饮食搭配和餐后情况，希望继续坚持健康管理。')
+  await p.onSubmit()
+  const saved=state.calls.find(call=>call.key==='submitCommunityArticle').args[0]
+  assert.deepEqual(Array.from(saved.tagCodes),['topic_new'])
+  assert.deepEqual(Array.from(saved.customTags),['搭配记录'])
+  p.onUnload()
+})
+
+test('回填标签时目录暂时失败可重试，取消选择不清空已有标签',async()=>{
+  let failed=false
+  const tags=[{code:'diet',name:'饮食控糖',type:'OFFICIAL'}]
+  const {page:p,state}=page('community-compose',{fetchCommunityTags:async()=>{if(failed)throw Error('offline');return tags}})
+  await flush();p.onOpenMyTags();const opened=state.navs.at(-1);p.onHide()
+  opened.events.confirmTags({tagCodes:['diet'],customTags:['餐后记录']})
+  failed=true;p.onShow();await flush();assert.ok(p.data.tagsError);assert.equal(p.data.tagCount,0)
+  failed=false;await p.loadTagOptions()
+  assert.deepEqual(Array.from(p.data.tagCodes),['diet']);assert.deepEqual(Array.from(p.data.customTags),['餐后记录'])
+  p.onOpenMyTags();p.onGuardBeforeLeave();p.onGuardAfterLeave();p.onHide();p.onShow();await flush()
+  assert.deepEqual(Array.from(p.data.tagCodes),['diet']);assert.deepEqual(Array.from(p.data.customTags),['餐后记录'])
+  p.onUnload()
+})
+
+test('旧标签页事件不能写入已切换账号、已卸载或后来重新打开的编辑流程',async()=>{
+  const editor=page('community-compose');await flush()
+  const {page:p,state}=editor
+  p.onOpenMyTags();const first=state.navs.at(-1);p.onHide();p.onShow();await flush()
+  p.onOpenMyTags();const second=state.navs.at(-1);p.onHide()
+  first.events.confirmTags({tagCodes:['diet'],customTags:['旧选择']})
+  assert.equal(p._pendingPickedTags,null)
+  state.token='two';second.events.confirmTags({tagCodes:['diet'],customTags:['旧账号']})
+  p.onShow();await flush();assert.equal(p.data.tagCount,0)
+  p.onOpenMyTags();const third=state.navs.at(-1);p.onUnload()
+  third.events.confirmTags({tagCodes:['diet'],customTags:['已关闭编辑页']})
+  assert.equal(p._pendingPickedTags,null);assert.equal(p.data.tagCount,0)
+  assert.deepEqual(Array.from(state.storage.get('articleTags:u2')||[]),[])
+})
+
+test('有正文时选择标签先关闭离页拦截，导航失败恢复编辑和离页保护',async()=>{
+  const {page:p,state}=page('community-compose');await flush()
+  p.onTitle({detail:{value:'保留这份文章草稿'}});assert.equal(p.data.leaveGuardActive,true)
+  p.onOpenMyTags();assert.equal(state.navs.length,0);assert.equal(state.modals.length,0)
+  p.onGuardBeforeLeave();p.onGuardAfterLeave();assert.equal(state.navs.length,1)
+  state.navs[0].fail();assert.equal(p._leaving,false);assert.equal(p.data.leaveGuardActive,true)
+  assert.equal(p.data.title,'保留这份文章草稿');p.onUnload()
+})
+
+test('标签初始选择在子页onShow之前到达也能恢复，卸载后不再接收',async()=>{
+  const picker=page('community-tags',{}, {mode:'pick',beforeShow(_p,listeners){listeners.seed[0]({tagCodes:['diet'],customTags:[],slots:3})}})
+  await flush()
+  assert.equal(picker.page.data.selectedCount,1)
+  assert.equal(picker.page.data.catalogTags.find(tag=>tag.code==='diet').selected,true)
+  picker.page.onUnload();picker.listeners.seed[0]({tagCodes:[],customTags:[]})
+  assert.equal(picker.page.data.selectedCount,1)
+})
+
 test('发文页点＋进入全部标签页，首页官方默认常用，编辑态可加减并回填',async()=>{
   const tags=[{code:'diet',name:'饮食控糖',type:'OFFICIAL'},{code:'other',name:'其他',type:'OFFICIAL'},{code:'custom_breakfast',name:'早餐搭配',type:'USER'}]
   const editor=page('community-compose',{fetchCommunityTags:async()=>tags,fetchMyCommunityTags:async()=>[{code:'custom_breakfast',name:'早餐搭配',type:'USER',enabled:1}]});await flush()
   editor.page.applyPickedTags({tagCodes:['diet'],customTags:[]});editor.page.onOpenMyTags()
+  editor.page.onGuardBeforeLeave();editor.page.onGuardAfterLeave()
   const opened=editor.state.navs.at(-1);assert.match(opened.url,/community-tags\?mode=pick&slots=3/);assert.equal(editor.state.emitted.at(-1).name,'seed')
   assert.deepEqual(Array.from(editor.state.emitted.at(-1).value.tagCodes),['diet'])
   const manager=page('community-tags',{fetchCommunityTags:async()=>tags,fetchMyCommunityTags:async()=>[{code:'custom_breakfast',name:'早餐搭配',type:'USER',enabled:1}]},{mode:'pick',slots:'3'})

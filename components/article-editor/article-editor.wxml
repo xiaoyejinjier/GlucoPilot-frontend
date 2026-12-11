@@ -1,0 +1,9 @@
+<wxs module="i18n" src="/utils/i18n.wxs" />
+<view class="article-editor">
+  <view class="article-editor-toolbar">
+    <view class="article-bold {{bold ? 'is-active' : ''}}" catchtouchend="onBoldTouch" bindtap="onBoldTap" aria-role="button" aria-disabled="{{disabled || !ready}}" aria-label="{{i18n.t('加粗', locale)}}"><text class="article-bold-icon">B</text><text>{{i18n.t('加粗', locale)}}</text></view>
+    <text class="article-editor-hint">{{i18n.t('选中文字后点加粗', locale)}}</text>
+  </view>
+  <editor id="body-editor" class="article-editor-input" placeholder="{{placeholder}}" read-only="{{disabled}}" bindready="onEditorReady" bindinput="onEditorInput" bindstatuschange="onEditorStatus" bindfocus="onEditorFocus"></editor>
+  <text class="article-editor-count">{{textLength}} / 8000</text>
+</view>

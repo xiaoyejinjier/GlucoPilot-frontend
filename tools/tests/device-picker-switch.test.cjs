@@ -29,6 +29,7 @@ function createPage() {
   }
 
   const dependencies = {
+    '../../utils/vital-manual': require('../../utils/vital-manual'),
     '../../utils/locales/en': require('../../utils/locales/en'),
     '../../utils/vital-stat-charts': require('../../utils/vital-stat-charts'),
     '../../utils/constants': require('../../utils/constants'),

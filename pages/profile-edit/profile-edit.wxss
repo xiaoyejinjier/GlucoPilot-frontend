@@ -3,7 +3,6 @@
   flex-direction: column;
   align-items: center;
   padding: 12rpx 0 16rpx;
-  border-bottom: 1rpx solid #eef2f1;
   margin-bottom: 8rpx;
 }
 
@@ -27,23 +26,6 @@
 .avatar-img {
   display: block;
   background: var(--line);
-}
-
-.avatar-tip {
-  margin-top: 12rpx;
-  font-size: var(--fs-small);
-  color: var(--brand);
-  font-weight: 600;
-}
-
-.avatar-actions {
-  text-align: center;
-  margin-bottom: 8rpx;
-}
-
-.avatar-clear {
-  font-size: var(--fs-small);
-  color: var(--muted);
 }
 
 .form-item {
